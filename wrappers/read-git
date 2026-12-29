@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo "Usage:" >&2
+  echo "  read-git <user> <relative-path>        Read a regular file inside <user>'s ~/git/" >&2
+  echo "  read-git --list <user> [relative-dir]  List a directory inside <user>'s ~/git/" >&2
+  exit 2
+}
+
+mode="read"
+if [[ $# -ge 1 && "$1" == "--list" ]]; then
+  mode="list"
+  shift
+fi
+
+if [[ "${mode}" == "read" && $# -ne 2 ]]; then
+  usage
+fi
+if [[ "${mode}" == "list" && ($# -lt 1 || $# -gt 2) ]]; then
+  usage
+fi
+
+target_user="$1"
+rel_path="${2:-}"
+
+if [[ ! "${target_user}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+  echo "read-git: invalid username: ${target_user}" >&2
+  exit 2
+fi
+
+user_home="$(getent passwd -- "${target_user}" | cut -d: -f6 || true)"
+if [[ -z "${user_home}" || ! -d "${user_home}" ]]; then
+  echo "read-git: home directory not found for user: ${target_user}" >&2
+  exit 1
+fi
+
+base="$(realpath -e -- "${user_home}/git")" || {
+  echo "read-git: directory does not exist: ${user_home}/git" >&2
+  exit 1
+}
+
+if [[ "${mode}" == "list" ]]; then
+  if [[ -z "${rel_path}" ]]; then
+    resolved="${base}"
+  else
+    resolved="$(realpath -e -- "${base}/${rel_path}")" || {
+      echo "read-git: path does not exist: ${rel_path}" >&2
+      exit 1
+    }
+  fi
+  if [[ "${resolved}" != "${base}" && "${resolved}" != "${base}"/* ]]; then
+    echo "read-git: path must resolve inside ${base}: ${resolved}" >&2
+    exit 2
+  fi
+  if [[ ! -d "${resolved}" ]]; then
+    echo "read-git: not a directory: ${resolved}" >&2
+    exit 2
+  fi
+  exec /usr/bin/ls -la -- "${resolved}"
+fi
+
+# mode == "read"
+resolved="$(realpath -e -- "${base}/${rel_path}")" || {
+  echo "read-git: path does not exist: ${rel_path}" >&2
+  exit 1
+}
+if [[ "${resolved}" != "${base}"/* ]]; then
+  echo "read-git: path must resolve inside ${base}: ${resolved}" >&2
+  exit 2
+fi
+if [[ ! -f "${resolved}" ]]; then
+  echo "read-git: not a regular file: ${resolved}" >&2
+  exit 2
+fi
+exec /usr/bin/cat -- "${resolved}"

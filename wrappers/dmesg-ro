@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Strict allowlist of safe read-only dmesg flags (blocks -F/--file, -c/-C, -n, etc.)
+args=()
+for arg in "$@"; do
+  case "${arg}" in
+    -T|--ctime|-H|--human|-t|--notime|-x|--decode|-k|--kernel|-u|--userspace|--nopager|--color=never|--color=always|--color=auto)
+      args+=("${arg}")
+      ;;
+    *)
+      echo "dmesg-ro: disallowed argument: ${arg}" >&2
+      exit 2
+      ;;
+  esac
+done
+
+exec /usr/sbin/dmesg "${args[@]}"

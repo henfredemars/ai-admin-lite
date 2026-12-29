@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+  echo "Usage: read-varlog <path-under-/var/log>" >&2
+  exit 2
+fi
+
+target="$1"
+resolved="$(realpath -e -- "${target}")" || {
+  echo "read-varlog: path does not exist: ${target}" >&2
+  exit 1
+}
+
+if [[ "${resolved}" != /var/log/* ]]; then
+  echo "read-varlog: path must resolve inside /var/log/: ${resolved}" >&2
+  exit 2
+fi
+
+if [[ ! -f "${resolved}" ]]; then
+  echo "read-varlog: not a regular file: ${resolved}" >&2
+  exit 2
+fi
+
+exec /usr/bin/cat -- "${resolved}"
