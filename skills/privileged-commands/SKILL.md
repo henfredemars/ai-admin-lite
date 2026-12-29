@@ -45,5 +45,5 @@ Always invoke wrappers by their **full path** with `sudo`.
 
 - **Confirm destructive actions:** Never run `poweroff` or `reboot` unless the user explicitly asks to power off or reboot the machine.
 - **No broad `sudo`:** Only these wrappers are allowlisted; do not assume general `sudo` commands work.
-- **If a wrapper is missing or returns permission denied:** Ask the user to run `sudo bash setup-ai-allowed.sh` from the `ai-privileged-commands` repo on the host.
+- **If a wrapper is missing or returns permission denied:** Ask the user to run `sudo sh setup-ai-allowed.sh` from the `ai-admin-lite` repo on the host.
 - **Sandbox note:** Commands using `sudo`, network (`stage-updates`), or system D-Bus may need to run outside the sandbox if blocked.

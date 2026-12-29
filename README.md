@@ -1,4 +1,6 @@
-# ai-privileged-commands
+# ai-admin-lite
+
+A suite of tools that allow an AI agent to perform limited administrative tasks while limiting potential system impact.
 
 Scoped, root-owned `sudo` wrappers for user `ai` under `/usr/local/sbin/ai-allowed/`, along with the companion agent skill. Written in POSIX `sh` for **Linux (Fedora)** and **FreeBSD** compatibility.
 
@@ -33,7 +35,7 @@ To keep OpenCode pointing directly at this repo instead of maintaining a separat
 
 ```bash
 rm -rf ~/.config/opencode/skills/privileged-commands
-ln -s ~/ai-privileged-commands/skills/privileged-commands ~/.config/opencode/skills/privileged-commands
+ln -s ~/ai-admin-lite/skills/privileged-commands ~/.config/opencode/skills/privileged-commands
 ```
 
 Antigravity references `~/.config/opencode/skills` via `~/.agents/skills.json`.
