@@ -59,11 +59,17 @@ chmod 0600 /var/log/test-app.log
 ln -sfn /etc/shadow /var/log/escape-shadow
 
 # Another user's private ~/git repo, private sibling secret, and symlink escape.
-mkdir -p /home/alice/git/repo
+mkdir -p /home/alice/git/repo /home/alice/.ssh
 printf 'alice secret outside git\n' > /home/alice/secret.txt
 printf 'hello from alice git\n' > /home/alice/git/repo/hello.txt
 ln -sfn /etc/shadow /home/alice/git/escape-shadow
-chmod 0700 /home/alice
+printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestKey alice@host\n' > /home/alice/.ssh/id_ed25519.pub
+printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAuthKey admin@host\n' > /home/alice/.ssh/authorized_keys
+printf 'PRIVATE KEY MATERIAL\n' > /home/alice/.ssh/id_ed25519
+ln -sfn /home/alice/.ssh/id_ed25519 /home/alice/.ssh/fake.pub
+ln -sfn /etc/shadow /home/alice/.ssh/shadow.pub
+chmod 0700 /home/alice /home/alice/.ssh
+chmod 0600 /home/alice/.ssh/id_ed25519 /home/alice/.ssh/authorized_keys
 chown -R alice:alice /home/alice
 
 # Non-secret config files present in Debian slim.
@@ -129,6 +135,9 @@ expect_ok "read-config /etc/os-release (symlink)" "sudo -n /usr/local/sbin/ai-al
 expect_ok "read-git --list alice" "sudo -n /usr/local/sbin/ai-allowed/read-git --list alice" "repo"
 expect_ok "read-git --list alice repo" "sudo -n /usr/local/sbin/ai-allowed/read-git --list alice repo" "hello.txt"
 expect_ok "read-git alice repo/hello.txt" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/hello.txt" "hello from alice git"
+expect_ok "read-ssh-pub --list alice" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub --list alice" "id_ed25519\.pub"
+expect_ok "read-ssh-pub alice id_ed25519.pub" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice id_ed25519.pub" "ITestKey"
+expect_ok "read-ssh-pub alice authorized_keys" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice authorized_keys" "IAuthKey"
 expect_ok "stage-updates invokes pkcon/flatpak/fwupdmgr" "sudo -n /usr/local/sbin/ai-allowed/stage-updates" "STUB flatpak: update --system --no-deploy --assumeyes"
 expect_ok "poweroff calls systemctl poweroff" "sudo -n /usr/local/sbin/ai-allowed/poweroff" "STUB systemctl: poweroff"
 expect_ok "reboot calls systemctl reboot" "sudo -n /usr/local/sbin/ai-allowed/reboot" "STUB systemctl: reboot"
@@ -168,6 +177,11 @@ expect_fail "read-git blocks symlink escape" "sudo -n /usr/local/sbin/ai-allowed
 expect_fail "read-git --list blocks .." "sudo -n /usr/local/sbin/ai-allowed/read-git --list alice .."
 expect_fail "read-git blocks invalid username" "sudo -n /usr/local/sbin/ai-allowed/read-git 'alice;id' repo/hello.txt"
 expect_fail "read-git read blocks directory" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo"
+expect_fail "read-ssh-pub blocks private key" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice id_ed25519"
+expect_fail "read-ssh-pub blocks symlink to private key" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice fake.pub"
+expect_fail "read-ssh-pub blocks symlink to /etc/shadow" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice shadow.pub"
+expect_fail "read-ssh-pub blocks traversal" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice ../secret.txt"
+expect_fail "read-ssh-pub blocks invalid username" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub 'alice;id' authorized_keys"
 expect_fail "stage-updates rejects args" "sudo -n /usr/local/sbin/ai-allowed/stage-updates --install"
 expect_fail "poweroff rejects args" "sudo -n /usr/local/sbin/ai-allowed/poweroff --force"
 expect_fail "reboot rejects args" "sudo -n /usr/local/sbin/ai-allowed/reboot now"

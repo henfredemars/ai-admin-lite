@@ -1,0 +1,108 @@
+#!/bin/sh
+set -eu
+
+# Read-only access to any user's SSH public keys (*.pub) and authorized_keys*
+# files strictly inside <user>'s ~/.ssh/. Never exposes private keys or other
+# files in ~/.ssh/. Compatible with Linux and FreeBSD.
+
+usage() {
+  echo "Usage:" >&2
+  echo "  read-ssh-pub --list <user>          List allowed public/authorized key files in <user>'s ~/.ssh/" >&2
+  echo "  read-ssh-pub <user> <filename>      Read <filename> (authorized_keys, authorized_keys2, or *.pub)" >&2
+  exit 2
+}
+
+is_allowed_name() {
+  case "$1" in
+    */*|..|.*|"")
+      return 1
+      ;;
+    authorized_keys|authorized_keys2|*.pub)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+mode="read"
+if [ "$#" -ge 1 ] && [ "$1" = "--list" ]; then
+  mode="list"
+  shift
+fi
+
+if [ "${mode}" = "list" ] && [ "$#" -ne 1 ]; then
+  usage
+fi
+if [ "${mode}" = "read" ] && [ "$#" -ne 2 ]; then
+  usage
+fi
+
+target_user="$1"
+if ! printf '%s' "${target_user}" | grep -Eq '^[a-zA-Z0-9._-]+$'; then
+  echo "read-ssh-pub: invalid username: ${target_user}" >&2
+  exit 2
+fi
+
+user_home="$(/usr/bin/getent passwd "${target_user}" | cut -d: -f6 || true)"
+if [ -z "${user_home}" ] || [ ! -d "${user_home}" ]; then
+  echo "read-ssh-pub: home directory not found for user: ${target_user}" >&2
+  exit 1
+fi
+
+base="$(realpath -e -- "${user_home}/.ssh" 2>/dev/null || realpath "${user_home}/.ssh" 2>/dev/null || true)"
+if [ -z "${base}" ] || [ ! -d "${base}" ]; then
+  echo "read-ssh-pub: directory does not exist: ${user_home}/.ssh" >&2
+  exit 1
+fi
+
+if [ "${mode}" = "list" ]; then
+  for entry in "${base}"/authorized_keys "${base}"/authorized_keys2 "${base}"/*.pub; do
+    [ -e "${entry}" ] || continue
+    name="$(basename -- "${entry}")"
+    is_allowed_name "${name}" || continue
+    resolved="$(realpath -e -- "${entry}" 2>/dev/null || realpath "${entry}" 2>/dev/null || true)"
+    [ -n "${resolved}" ] && [ -f "${resolved}" ] || continue
+    case "${resolved}" in
+      "${base}"/*) ;;
+      *) continue ;;
+    esac
+    is_allowed_name "$(basename -- "${resolved}")" || continue
+    printf '%s\n' "${name}"
+  done
+  exit 0
+fi
+
+# mode = "read"
+filename="$2"
+if ! is_allowed_name "${filename}"; then
+  echo "read-ssh-pub: disallowed filename (only authorized_keys, authorized_keys2, *.pub allowed): ${filename}" >&2
+  exit 2
+fi
+
+resolved="$(realpath -e -- "${base}/${filename}" 2>/dev/null || realpath "${base}/${filename}" 2>/dev/null || true)"
+if [ -z "${resolved}" ] || [ ! -f "${resolved}" ]; then
+  echo "read-ssh-pub: file does not exist or is not a regular file: ${filename}" >&2
+  exit 1
+fi
+
+case "${resolved}" in
+  "${base}"/*) ;;
+  *)
+    echo "read-ssh-pub: path must resolve inside ${base}: ${resolved}" >&2
+    exit 2
+    ;;
+esac
+
+# Also verify the resolved target basename so a symlink like fake.pub -> id_ed25519 is refused.
+resolved_name="$(basename -- "${resolved}")"
+if ! is_allowed_name "${resolved_name}"; then
+  echo "read-ssh-pub: refused symlink target: ${resolved_name}" >&2
+  exit 2
+fi
+
+if [ -x /usr/bin/cat ]; then
+  exec /usr/bin/cat -- "${resolved}"
+fi
+exec /bin/cat -- "${resolved}"

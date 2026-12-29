@@ -38,6 +38,8 @@ Always invoke wrappers by their **full path** with `sudo`.
 | `sudo /usr/local/sbin/ai-allowed/stage-updates` | Download/stage updates only (no install, no reboot) | No args. Linux: `pkcon` + `flatpak --no-deploy` + `fwupdmgr` check. FreeBSD: `pkg upgrade -F -y` + `freebsd-update fetch`. |
 | `sudo /usr/local/sbin/ai-allowed/read-git --list <user> [relative-dir]` | List a directory inside `<user>`'s `~/git/` | Linux & FreeBSD. Uses `getent passwd` + `realpath`; rejects traversal and symlinks outside `<home>/git/`. |
 | `sudo /usr/local/sbin/ai-allowed/read-git <user> <relative-path>` | Read a regular file inside `<user>`'s `~/git/` | Linux & FreeBSD. Uses `getent passwd` + `realpath`; rejects traversal and symlinks outside `<home>/git/`. |
+| `sudo /usr/local/sbin/ai-allowed/read-ssh-pub --list <user>` | List public/authorized SSH key files in `<user>`'s `~/.ssh/` | Linux & FreeBSD. Lists only `authorized_keys`, `authorized_keys2`, and `*.pub`. |
+| `sudo /usr/local/sbin/ai-allowed/read-ssh-pub <user> <filename>` | Read a public/authorized SSH key file in `<user>`'s `~/.ssh/` | Linux & FreeBSD. Allows only `authorized_keys`, `authorized_keys2`, and `*.pub`. Verifies resolved target basename too (blocks symlinks to private keys). |
 | `sudo /usr/local/sbin/ai-allowed/poweroff` | Power off the machine | No args. Linux: `systemctl poweroff`. FreeBSD: `/sbin/poweroff`. |
 | `sudo /usr/local/sbin/ai-allowed/reboot` | Reboot the machine | No args. Linux: `systemctl reboot`. FreeBSD: `/sbin/reboot`. |
 
