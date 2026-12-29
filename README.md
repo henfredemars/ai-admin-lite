@@ -9,6 +9,7 @@ Scoped, root-owned `sudo` wrappers for user `ai` under `/usr/local/sbin/ai-allow
   - `dmesg-ro` — read-only `dmesg` with a strict flag allowlist
   - `journalctl-ro` — read-only `journalctl` with a strict flag allowlist
   - `read-varlog` — read regular files strictly under `/var/log/`
+  - `read-config` — read allowlisted non-secret system config files (`--list` to show allowed paths)
   - `dnf-history-ro` — read-only `dnf5` history, `check-update`, and offline transaction status/log
   - `selinux-diag` — read-only `getenforce`/`sestatus` and `ausearch -m avc`
   - `disk-health` — read-only `lsblk -f`/`df -h` and validated `smartctl` checks

@@ -1,0 +1,105 @@
+#!/bin/sh
+set -eu
+
+# Read-only allowlist wrapper for common non-secret system configuration files.
+# Explicitly avoids shadow/master.passwd, private keys, Wi-Fi PSKs, tokens,
+# WireGuard configs, and sudoers. Compatible with Linux (Fedora) and FreeBSD.
+
+OS="$(uname -s)"
+
+usage() {
+  echo "Usage:" >&2
+  echo "  read-config --list        List allowed config paths for ${OS}" >&2
+  echo "  read-config <path>        Print an allowlisted config file" >&2
+  exit 2
+}
+
+allowed_list() {
+  case "${OS}" in
+    Linux)
+      cat <<'EOF'
+/etc/fstab
+/etc/hosts
+/etc/hostname
+/etc/resolv.conf
+/etc/nsswitch.conf
+/etc/os-release
+/etc/sysctl.conf
+/etc/crontab
+/etc/ssh/sshd_config
+/etc/selinux/config
+/etc/dnf/dnf.conf
+/etc/systemd/journald.conf
+/etc/systemd/resolved.conf
+/etc/NetworkManager/NetworkManager.conf
+EOF
+      ;;
+    FreeBSD)
+      cat <<'EOF'
+/etc/fstab
+/etc/hosts
+/etc/resolv.conf
+/etc/nsswitch.conf
+/etc/os-release
+/etc/sysctl.conf
+/etc/crontab
+/etc/rc.conf
+/etc/rc.conf.local
+/boot/loader.conf
+/etc/pf.conf
+/etc/ssh/sshd_config
+/usr/local/etc/pkg.conf
+EOF
+      ;;
+    *)
+      echo "read-config: unsupported OS: ${OS}" >&2
+      exit 1
+      ;;
+  esac
+}
+
+if [ "$#" -ne 1 ]; then
+  usage
+fi
+
+if [ "$1" = "--list" ]; then
+  allowed_list
+  exit 0
+fi
+
+target="$1"
+
+# Verify exact membership in the per-OS allowlist before resolving.
+if ! allowed_list | grep -Fxq -- "${target}"; then
+  echo "read-config: path is not in the ${OS} allowlist: ${target}" >&2
+  echo "Run 'read-config --list' to see allowed paths." >&2
+  exit 2
+fi
+
+resolved="$(realpath -e -- "${target}" 2>/dev/null || realpath "${target}" 2>/dev/null || true)"
+if [ -z "${resolved}" ] || [ ! -f "${resolved}" ]; then
+  echo "read-config: file does not exist or is not a regular file: ${target}" >&2
+  exit 1
+fi
+
+# Guard against unexpected symlink redirects to sensitive locations.
+case "${resolved}" in
+  /etc/*|/usr/lib/os-release|/boot/loader.conf|/usr/local/etc/pkg.conf)
+    ;;
+  *)
+    echo "read-config: refused unexpected symlink target: ${resolved}" >&2
+    exit 2
+    ;;
+esac
+
+case "${resolved}" in
+  *shadow*|*master.passwd*|*ssh_host_*|*.key|*.pem|*.p12|*.pfx|*wpa_supplicant*|*system-connections*|*wireguard*|*sudoers*)
+    echo "read-config: refused sensitive path: ${resolved}" >&2
+    exit 2
+    ;;
+esac
+
+if [ -x /usr/bin/cat ]; then
+  exec /usr/bin/cat -- "${resolved}"
+fi
+exec /bin/cat -- "${resolved}"
