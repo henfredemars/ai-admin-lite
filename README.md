@@ -39,3 +39,8 @@ ln -s ~/ai-admin-lite/skills/privileged-commands ~/.config/opencode/skills/privi
 ```
 
 Antigravity references `~/.config/opencode/skills` via `~/.agents/skills.json`.
+
+## License
+
+[MIT](LICENSE)
+
