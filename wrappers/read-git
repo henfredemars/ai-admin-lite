@@ -27,12 +27,10 @@ fi
 target_user="$1"
 rel_path="${2:-}"
 
-case "${target_user}" in
-  ""|*[^a-zA-Z0-9._-]*)
-    echo "read-git: invalid username: ${target_user}" >&2
-    exit 2
-    ;;
-esac
+if ! printf '%s' "${target_user}" | grep -Eq '^[a-zA-Z0-9._-]+$'; then
+  echo "read-git: invalid username: ${target_user}" >&2
+  exit 2
+fi
 
 user_home="$(/usr/bin/getent passwd "${target_user}" | cut -d: -f6 || true)"
 if [ -z "${user_home}" ] || [ ! -d "${user_home}" ]; then

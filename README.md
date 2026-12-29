@@ -40,6 +40,14 @@ ln -s ~/ai-admin-lite/skills/privileged-commands ~/.config/opencode/skills/privi
 
 Antigravity references `~/.config/opencode/skills` via `~/.agents/skills.json`.
 
+## Testing (Podman)
+
+Run the containerized test suite (installs wrappers with real `sudo` inside an isolated container, stubs destructive/network binaries, and verifies both success and denial flows):
+
+```sh
+sh ./tests/run-tests.sh
+```
+
 ## License
 
 [MIT](LICENSE)
