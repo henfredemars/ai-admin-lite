@@ -1,9 +1,21 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
-if [[ $# -ne 0 ]]; then
+if [ "$#" -ne 0 ]; then
   echo "reboot: no arguments allowed" >&2
   exit 2
 fi
 
-exec /usr/bin/systemctl reboot
+OS="$(uname -s)"
+case "${OS}" in
+  Linux)
+    exec /usr/bin/systemctl reboot
+    ;;
+  FreeBSD)
+    exec /sbin/reboot
+    ;;
+  *)
+    echo "reboot: unsupported OS: ${OS}" >&2
+    exit 1
+    ;;
+esac

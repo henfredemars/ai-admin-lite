@@ -1,8 +1,14 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
-# Read-only journalctl wrapper with a strict flag allowlist.
-# Blocks --vacuum-*, --rotate, --flush, --sync, --file, --directory, etc.
+# Read-only journalctl wrapper (Linux/systemd only).
+# Refuses cleanly on non-Linux OSes such as FreeBSD.
+
+OS="$(uname -s)"
+if [ "${OS}" != "Linux" ]; then
+  echo "journalctl-ro: unsupported on ${OS} (Linux/systemd only)" >&2
+  exit 1
+fi
 
 usage() {
   echo "Usage: journalctl-ro [allowed flags]" >&2
@@ -13,76 +19,59 @@ usage() {
   exit 2
 }
 
-args=()
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    -k|--dmesg|-r|--reverse|-e|--pager-end|--no-pager)
-      args+=("$1")
-      shift
-      ;;
-    -u|--unit)
-      [[ $# -ge 2 ]] || usage
-      if [[ ! "$2" =~ ^[a-zA-Z0-9@._:-]+$ ]]; then
-        echo "journalctl-ro: invalid unit name: $2" >&2
-        exit 2
-      fi
-      args+=("$1" "$2")
-      shift 2
-      ;;
-    -b|--boot)
-      args+=("$1")
-      if [[ $# -ge 2 && "$2" =~ ^(-?[0-9]+|[0-9a-fA-F]{32})$ ]]; then
-        args+=("$2")
-        shift 2
-      else
-        shift
-      fi
-      ;;
-    -p|--priority)
-      [[ $# -ge 2 ]] || usage
-      if [[ ! "$2" =~ ^[a-zA-Z0-9.]+$ ]]; then
-        echo "journalctl-ro: invalid priority: $2" >&2
-        exit 2
-      fi
-      args+=("$1" "$2")
-      shift 2
-      ;;
-    -n|--lines)
-      [[ $# -ge 2 ]] || usage
-      if [[ ! "$2" =~ ^[0-9]+$ ]]; then
-        echo "journalctl-ro: invalid line count: $2" >&2
-        exit 2
-      fi
-      args+=("$1" "$2")
-      shift 2
-      ;;
-    --since|--until)
-      [[ $# -ge 2 ]] || usage
-      if [[ ! "$2" =~ ^[a-zA-Z0-9:+./\ _-]+$ ]]; then
-        echo "journalctl-ro: invalid time expression: $2" >&2
-        exit 2
-      fi
-      args+=("$1" "$2")
-      shift 2
-      ;;
-    -o|--output)
-      [[ $# -ge 2 ]] || usage
-      case "$2" in
-        short|short-iso|short-precise|cat|json)
-          args+=("$1" "$2")
-          ;;
-        *)
-          echo "journalctl-ro: disallowed output format: $2" >&2
-          exit 2
-          ;;
-      esac
-      shift 2
-      ;;
-    *)
-      echo "journalctl-ro: disallowed argument: $1" >&2
-      exit 2
-      ;;
-  esac
-done
+is_valid() {
+  printf '%s' "$1" | grep -Eq "$2"
+}
 
-exec /usr/bin/journalctl --no-pager "${args[@]}"
+validate_args() {
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -k|--dmesg|-r|--reverse|-e|--pager-end|--no-pager)
+        shift
+        ;;
+      -u|--unit)
+        [ "$#" -ge 2 ] || usage
+        is_valid "$2" '^[a-zA-Z0-9@._:-]+$' || { echo "journalctl-ro: invalid unit name: $2" >&2; exit 2; }
+        shift 2
+        ;;
+      -b|--boot)
+        if [ "$#" -ge 2 ] && is_valid "$2" '^(-?[0-9]+|[0-9a-fA-F]{32})$'; then
+          shift 2
+        else
+          shift
+        fi
+        ;;
+      -p|--priority)
+        [ "$#" -ge 2 ] || usage
+        is_valid "$2" '^[a-zA-Z0-9.]+$' || { echo "journalctl-ro: invalid priority: $2" >&2; exit 2; }
+        shift 2
+        ;;
+      -n|--lines)
+        [ "$#" -ge 2 ] || usage
+        is_valid "$2" '^[0-9]+$' || { echo "journalctl-ro: invalid line count: $2" >&2; exit 2; }
+        shift 2
+        ;;
+      --since|--until)
+        [ "$#" -ge 2 ] || usage
+        is_valid "$2" '^[a-zA-Z0-9:+./ _-]+$' || { echo "journalctl-ro: invalid time expression: $2" >&2; exit 2; }
+        shift 2
+        ;;
+      -o|--output)
+        [ "$#" -ge 2 ] || usage
+        case "$2" in
+          short|short-iso|short-precise|cat|json) ;;
+          *) echo "journalctl-ro: disallowed output format: $2" >&2; exit 2 ;;
+        esac
+        shift 2
+        ;;
+      *)
+        echo "journalctl-ro: disallowed argument: $1" >&2
+        exit 2
+        ;;
+    esac
+  done
+}
+
+# Validating inside a function preserves top-level "$@" intact.
+validate_args "$@"
+exec /usr/bin/journalctl --no-pager "$@"

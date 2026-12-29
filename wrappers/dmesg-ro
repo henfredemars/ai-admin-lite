@@ -1,18 +1,40 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
-# Strict allowlist of safe read-only dmesg flags (blocks -F/--file, -c/-C, -n, etc.)
-args=()
-for arg in "$@"; do
-  case "${arg}" in
-    -T|--ctime|-H|--human|-t|--notime|-x|--decode|-k|--kernel|-u|--userspace|--nopager|--color=never|--color=always|--color=auto)
-      args+=("${arg}")
-      ;;
-    *)
-      echo "dmesg-ro: disallowed argument: ${arg}" >&2
-      exit 2
-      ;;
-  esac
-done
+# Read-only dmesg wrapper with strict per-OS flag allowlists.
+# Linux: blocks -F/--file, -c/-C, -n, etc.
+# FreeBSD: blocks -c (clear), -M/-N (core/system), etc.
 
-exec /usr/sbin/dmesg "${args[@]}"
+OS="$(uname -s)"
+case "${OS}" in
+  Linux)
+    for arg in "$@"; do
+      case "${arg}" in
+        -T|--ctime|-H|--human|-t|--notime|-x|--decode|-k|--kernel|-u|--userspace|--nopager|--color=never|--color=always|--color=auto)
+          ;;
+        *)
+          echo "dmesg-ro: disallowed argument: ${arg}" >&2
+          exit 2
+          ;;
+      esac
+    done
+    exec /usr/sbin/dmesg "$@"
+    ;;
+  FreeBSD)
+    for arg in "$@"; do
+      case "${arg}" in
+        -a)
+          ;;
+        *)
+          echo "dmesg-ro: disallowed argument on FreeBSD: ${arg}" >&2
+          exit 2
+          ;;
+      esac
+    done
+    exec /sbin/dmesg "$@"
+    ;;
+  *)
+    echo "dmesg-ro: unsupported OS: ${OS}" >&2
+    exit 1
+    ;;
+esac

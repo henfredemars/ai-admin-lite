@@ -1,10 +1,10 @@
 # ai-privileged-commands
 
-Scoped, root-owned `sudo` wrappers for user `ai` under `/usr/local/sbin/ai-allowed/`, along with the companion agent skill.
+Scoped, root-owned `sudo` wrappers for user `ai` under `/usr/local/sbin/ai-allowed/`, along with the companion agent skill. Written in POSIX `sh` for **Linux (Fedora)** and **FreeBSD** compatibility.
 
 ## Layout
 
-- `setup-ai-allowed.sh` — installs all wrappers from `wrappers/` into `/usr/local/sbin/ai-allowed/` (`root:root`, `0755`) and writes `/etc/sudoers.d/ai-allowed` (`root:root`, `0440`).
+- `setup-ai-allowed.sh` — installs all wrappers from `wrappers/` into `/usr/local/sbin/ai-allowed/` (`0755`) and writes the sudoers drop-in (`0440`) to `/etc/sudoers.d/ai-allowed` (Linux, `root:root`) or `/usr/local/etc/sudoers.d/ai-allowed` (FreeBSD, `root:wheel`).
 - `wrappers/` — individual wrapper scripts:
   - `dmesg-ro` — read-only `dmesg` with a strict flag allowlist
   - `journalctl-ro` — read-only `journalctl` with a strict flag allowlist

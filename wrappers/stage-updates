@@ -1,32 +1,54 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
-# Downloads/stages system updates (PackageKit for Fedora's GUI reboot-and-apply
-# flow) and system Flatpaks without installing/deploying, and checks firmware
-# updates via fwupdmgr. Never installs and never reboots.
-if [[ $# -ne 0 ]]; then
+# Downloads/stages updates ONLY (never installs, never reboots).
+# Linux/Fedora: PackageKit (pkcon), system Flatpak (--no-deploy), fwupdmgr (check-only).
+# FreeBSD: pkg (fetch-only with -F) and freebsd-update (fetch-only if present).
+
+if [ "$#" -ne 0 ]; then
   echo "stage-updates: no arguments allowed" >&2
   exit 2
 fi
 
-echo "==> PackageKit (RPM / OS updates, download-only)"
-/usr/bin/pkcon -p -c 1 refresh
-/usr/bin/pkcon -p -y --only-download update
+OS="$(uname -s)"
+case "${OS}" in
+  Linux)
+    echo "==> PackageKit (RPM / OS updates, download-only)"
+    /usr/bin/pkcon -p -c 1 refresh
+    /usr/bin/pkcon -p -y --only-download update
 
-if [[ -x /usr/bin/flatpak ]]; then
-  echo ""
-  echo "==> Flatpak (system, download-only with --no-deploy)"
-  /usr/bin/flatpak update --system --no-deploy --assumeyes
-fi
+    if [ -x /usr/bin/flatpak ]; then
+      echo ""
+      echo "==> Flatpak (system, download-only with --no-deploy)"
+      /usr/bin/flatpak update --system --no-deploy --assumeyes
+    fi
 
-if [[ -x /usr/bin/fwupdmgr ]]; then
-  echo ""
-  echo "==> Firmware (fwupdmgr, check-only)"
-  /usr/bin/fwupdmgr refresh || true
-  rc=0
-  /usr/bin/fwupdmgr get-updates || rc=$?
-  # fwupdmgr returns exit code 2 when no updates are available.
-  if [[ "${rc}" -ne 0 && "${rc}" -ne 2 ]]; then
-    exit "${rc}"
-  fi
-fi
+    if [ -x /usr/bin/fwupdmgr ]; then
+      echo ""
+      echo "==> Firmware (fwupdmgr, check-only)"
+      /usr/bin/fwupdmgr refresh || true
+      rc=0
+      /usr/bin/fwupdmgr get-updates || rc=$?
+      # fwupdmgr returns exit code 2 when no updates are available.
+      if [ "${rc}" -ne 0 ] && [ "${rc}" -ne 2 ]; then
+        exit "${rc}"
+      fi
+    fi
+    ;;
+  FreeBSD)
+    if [ -x /usr/sbin/pkg ]; then
+      echo "==> pkg (fetch-only, no install)"
+      /usr/sbin/pkg update
+      /usr/sbin/pkg upgrade -F -y
+    fi
+    if [ -x /usr/sbin/freebsd-update ]; then
+      echo ""
+      echo "==> freebsd-update (fetch-only, no install)"
+      /usr/sbin/freebsd-update --not-running-from-cron fetch
+    fi
+    ;;
+  *)
+    echo "stage-updates: unsupported OS: ${OS}" >&2
+    exit 1
+    ;;
+esac

@@ -1,21 +1,74 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
 # Read-only network and firewall diagnostics wrapper.
+# Compatible with Linux and FreeBSD.
+
+OS="$(uname -s)"
 
 usage() {
   echo "Usage: net-diag [all|sockets|addr|route|dns|firewall]" >&2
   exit 2
 }
 
-[[ $# -le 1 ]] || usage
+[ "$#" -le 1 ] || usage
 section="${1:-all}"
 
-run_sockets()  { echo "==> ss -tulpn"; /usr/bin/ss -tulpn; }
-run_addr()     { echo "==> ip -br addr"; /usr/bin/ip -br addr; }
-run_route()    { echo "==> ip route"; /usr/bin/ip route; }
-run_dns()      { echo "==> resolvectl status"; /usr/bin/resolvectl status; }
-run_firewall() { echo "==> firewall-cmd --list-all"; /usr/bin/firewall-cmd --list-all; }
+run_sockets() {
+  case "${OS}" in
+    Linux)   echo "==> ss -tulpn"; /usr/bin/ss -tulpn ;;
+    FreeBSD) echo "==> sockstat -l"; /usr/bin/sockstat -l ;;
+    *)       echo "net-diag: unsupported OS: ${OS}" >&2; exit 1 ;;
+  esac
+}
+
+run_addr() {
+  case "${OS}" in
+    Linux)   echo "==> ip -br addr"; /usr/bin/ip -br addr ;;
+    FreeBSD) echo "==> ifconfig"; /sbin/ifconfig ;;
+    *)       echo "net-diag: unsupported OS: ${OS}" >&2; exit 1 ;;
+  esac
+}
+
+run_route() {
+  case "${OS}" in
+    Linux)   echo "==> ip route"; /usr/bin/ip route ;;
+    FreeBSD) echo "==> netstat -rn"; /usr/bin/netstat -rn ;;
+    *)       echo "net-diag: unsupported OS: ${OS}" >&2; exit 1 ;;
+  esac
+}
+
+run_dns() {
+  case "${OS}" in
+    Linux)   echo "==> resolvectl status"; /usr/bin/resolvectl status ;;
+    FreeBSD) echo "==> /etc/resolv.conf"; /bin/cat /etc/resolv.conf ;;
+    *)       echo "net-diag: unsupported OS: ${OS}" >&2; exit 1 ;;
+  esac
+}
+
+run_firewall() {
+  case "${OS}" in
+    Linux)
+      echo "==> firewall-cmd --list-all"
+      /usr/bin/firewall-cmd --list-all
+      ;;
+    FreeBSD)
+      if [ -x /sbin/pfctl ]; then
+        echo "==> pfctl -sr"
+        /sbin/pfctl -sr || true
+      elif [ -x /sbin/ipfw ]; then
+        echo "==> ipfw list"
+        /sbin/ipfw list || true
+      else
+        echo "No supported FreeBSD firewall tool (pfctl/ipfw) found."
+      fi
+      ;;
+    *)
+      echo "net-diag: unsupported OS: ${OS}" >&2
+      exit 1
+      ;;
+  esac
+}
 
 case "${section}" in
   sockets)  run_sockets ;;

@@ -1,5 +1,8 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
+
+# Read-only access to regular files/directories strictly inside <user>'s ~/git/.
+# Compatible with Linux and FreeBSD.
 
 usage() {
   echo "Usage:" >&2
@@ -9,68 +12,87 @@ usage() {
 }
 
 mode="read"
-if [[ $# -ge 1 && "$1" == "--list" ]]; then
+if [ "$#" -ge 1 ] && [ "$1" = "--list" ]; then
   mode="list"
   shift
 fi
 
-if [[ "${mode}" == "read" && $# -ne 2 ]]; then
+if [ "${mode}" = "read" ] && [ "$#" -ne 2 ]; then
   usage
 fi
-if [[ "${mode}" == "list" && ($# -lt 1 || $# -gt 2) ]]; then
+if [ "${mode}" = "list" ] && { [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; }; then
   usage
 fi
 
 target_user="$1"
 rel_path="${2:-}"
 
-if [[ ! "${target_user}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
-  echo "read-git: invalid username: ${target_user}" >&2
-  exit 2
-fi
+case "${target_user}" in
+  ""|*[^a-zA-Z0-9._-]*)
+    echo "read-git: invalid username: ${target_user}" >&2
+    exit 2
+    ;;
+esac
 
-user_home="$(getent passwd -- "${target_user}" | cut -d: -f6 || true)"
-if [[ -z "${user_home}" || ! -d "${user_home}" ]]; then
+user_home="$(/usr/bin/getent passwd "${target_user}" | cut -d: -f6 || true)"
+if [ -z "${user_home}" ] || [ ! -d "${user_home}" ]; then
   echo "read-git: home directory not found for user: ${target_user}" >&2
   exit 1
 fi
 
-base="$(realpath -e -- "${user_home}/git")" || {
+base="$(realpath -e -- "${user_home}/git" 2>/dev/null || realpath "${user_home}/git" 2>/dev/null || true)"
+if [ -z "${base}" ] || [ ! -d "${base}" ]; then
   echo "read-git: directory does not exist: ${user_home}/git" >&2
   exit 1
+fi
+
+resolve_target() {
+  p="$1"
+  r="$(realpath -e -- "${p}" 2>/dev/null || realpath "${p}" 2>/dev/null || true)"
+  if [ -z "${r}" ] || [ ! -e "${r}" ]; then
+    echo "read-git: path does not exist: ${p}" >&2
+    exit 1
+  fi
+  printf '%s\n' "${r}"
 }
 
-if [[ "${mode}" == "list" ]]; then
-  if [[ -z "${rel_path}" ]]; then
+if [ "${mode}" = "list" ]; then
+  if [ -z "${rel_path}" ]; then
     resolved="${base}"
   else
-    resolved="$(realpath -e -- "${base}/${rel_path}")" || {
-      echo "read-git: path does not exist: ${rel_path}" >&2
-      exit 1
-    }
+    resolved="$(resolve_target "${base}/${rel_path}")"
   fi
-  if [[ "${resolved}" != "${base}" && "${resolved}" != "${base}"/* ]]; then
-    echo "read-git: path must resolve inside ${base}: ${resolved}" >&2
-    exit 2
-  fi
-  if [[ ! -d "${resolved}" ]]; then
+  case "${resolved}" in
+    "${base}"|"${base}"/*) ;;
+    *)
+      echo "read-git: path must resolve inside ${base}: ${resolved}" >&2
+      exit 2
+      ;;
+  esac
+  if [ ! -d "${resolved}" ]; then
     echo "read-git: not a directory: ${resolved}" >&2
     exit 2
   fi
-  exec /usr/bin/ls -la -- "${resolved}"
+  if [ -x /usr/bin/ls ]; then
+    exec /usr/bin/ls -la -- "${resolved}"
+  fi
+  exec /bin/ls -la -- "${resolved}"
 fi
 
-# mode == "read"
-resolved="$(realpath -e -- "${base}/${rel_path}")" || {
-  echo "read-git: path does not exist: ${rel_path}" >&2
-  exit 1
-}
-if [[ "${resolved}" != "${base}"/* ]]; then
-  echo "read-git: path must resolve inside ${base}: ${resolved}" >&2
-  exit 2
-fi
-if [[ ! -f "${resolved}" ]]; then
+# mode = "read"
+resolved="$(resolve_target "${base}/${rel_path}")"
+case "${resolved}" in
+  "${base}"/*) ;;
+  *)
+    echo "read-git: path must resolve inside ${base}: ${resolved}" >&2
+    exit 2
+    ;;
+esac
+if [ ! -f "${resolved}" ]; then
   echo "read-git: not a regular file: ${resolved}" >&2
   exit 2
 fi
-exec /usr/bin/cat -- "${resolved}"
+if [ -x /usr/bin/cat ]; then
+  exec /usr/bin/cat -- "${resolved}"
+fi
+exec /bin/cat -- "${resolved}"

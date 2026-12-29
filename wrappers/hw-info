@@ -1,30 +1,69 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
 # Read-only hardware, DMI, and thermal sensor diagnostics wrapper.
+# Compatible with Linux and FreeBSD.
+
+OS="$(uname -s)"
 
 usage() {
   echo "Usage: hw-info [all|bios|memory|system|sensors]" >&2
   exit 2
 }
 
-[[ $# -le 1 ]] || usage
+[ "$#" -le 1 ] || usage
 section="${1:-all}"
 
-run_bios()    { echo "==> dmidecode -t bios"; /usr/bin/dmidecode -t bios; }
-run_memory()  { echo "==> dmidecode -t memory"; /usr/bin/dmidecode -t memory; }
-run_system()  { echo "==> dmidecode -t system"; /usr/bin/dmidecode -t system; }
-run_sensors() { echo "==> sensors"; /usr/bin/sensors; }
+find_dmidecode() {
+  for p in /usr/bin/dmidecode /usr/sbin/dmidecode /usr/local/sbin/dmidecode; do
+    if [ -x "${p}" ]; then
+      printf '%s\n' "${p}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+run_dmi() {
+  dtype="$1"
+  if dmidecode_bin="$(find_dmidecode)"; then
+    echo "==> dmidecode -t ${dtype}"
+    "${dmidecode_bin}" -t "${dtype}"
+  elif [ "${OS}" = "FreeBSD" ] && [ "${dtype}" = "system" ]; then
+    echo "==> sysctl hw summary"
+    /sbin/sysctl hw.model hw.machine hw.ncpu hw.physmem
+  else
+    echo "hw-info: dmidecode not installed for '${dtype}'" >&2
+    return 0
+  fi
+}
+
+run_sensors() {
+  case "${OS}" in
+    Linux)
+      echo "==> sensors"
+      /usr/bin/sensors
+      ;;
+    FreeBSD)
+      echo "==> sysctl temperature"
+      /sbin/sysctl -a | grep -i temperature || echo "No temperature sysctls found."
+      ;;
+    *)
+      echo "hw-info: unsupported OS: ${OS}" >&2
+      exit 1
+      ;;
+  esac
+}
 
 case "${section}" in
-  bios)    run_bios ;;
-  memory)  run_memory ;;
-  system)  run_system ;;
+  bios)    run_dmi bios ;;
+  memory)  run_dmi memory ;;
+  system)  run_dmi system ;;
   sensors) run_sensors ;;
   all)
-    run_system;  echo ""
-    run_bios;    echo ""
-    run_memory;  echo ""
+    run_dmi system; echo ""
+    run_dmi bios;   echo ""
+    run_dmi memory; echo ""
     run_sensors
     ;;
   *) usage ;;

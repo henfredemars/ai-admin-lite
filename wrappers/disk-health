@@ -1,47 +1,101 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
 # Read-only storage and SMART health diagnostics wrapper.
+# Compatible with Linux and FreeBSD.
+
+OS="$(uname -s)"
 
 usage() {
   echo "Usage:" >&2
   echo "  disk-health overview" >&2
-  echo "  disk-health smart-health </dev/sdX|/dev/nvmeXnY|/dev/vdX>" >&2
-  echo "  disk-health smart-all </dev/sdX|/dev/nvmeXnY|/dev/vdX>" >&2
+  echo "  disk-health smart-health <device>" >&2
+  echo "  disk-health smart-all <device>" >&2
   exit 2
 }
 
+find_smartctl() {
+  for p in /usr/bin/smartctl /usr/sbin/smartctl /usr/local/sbin/smartctl; do
+    if [ -x "${p}" ]; then
+      printf '%s\n' "${p}"
+      return 0
+    fi
+  done
+  echo "disk-health: smartctl not found" >&2
+  exit 1
+}
+
 validate_dev() {
-  local dev="$1"
-  if [[ ! "${dev}" =~ ^/dev/(sd[a-z]+|nvme[0-9]+n[0-9]+|vd[a-z]+)$ ]]; then
-    echo "disk-health: disallowed device path: ${dev}" >&2
-    exit 2
-  fi
-  if [[ ! -b "${dev}" ]]; then
-    echo "disk-health: not a block device: ${dev}" >&2
-    exit 1
-  fi
+  dev="$1"
+  case "${OS}" in
+    Linux)
+      printf '%s' "${dev}" | grep -Eq '^/dev/(sd[a-z]+|nvme[0-9]+n[0-9]+|vd[a-z]+)$' || {
+        echo "disk-health: disallowed device path: ${dev}" >&2
+        exit 2
+      }
+      if [ ! -b "${dev}" ]; then
+        echo "disk-health: not a block device: ${dev}" >&2
+        exit 1
+      fi
+      ;;
+    FreeBSD)
+      printf '%s' "${dev}" | grep -Eq '^/dev/(ada[0-9]+|da[0-9]+|nvd[0-9]+|nvme[0-9]+ns[0-9]+|vtbd[0-9]+)$' || {
+        echo "disk-health: disallowed device path: ${dev}" >&2
+        exit 2
+      }
+      if [ ! -c "${dev}" ]; then
+        echo "disk-health: not a character/disk device: ${dev}" >&2
+        exit 1
+      fi
+      ;;
+    *)
+      echo "disk-health: unsupported OS: ${OS}" >&2
+      exit 1
+      ;;
+  esac
 }
 
 cmd="${1:-overview}"
 case "${cmd}" in
   overview)
-    [[ $# -le 1 ]] || usage
-    echo "==> lsblk -f"
-    /usr/bin/lsblk -f
-    echo ""
-    echo "==> df -h"
-    /usr/bin/df -h
+    [ "$#" -le 1 ] || usage
+    case "${OS}" in
+      Linux)
+        echo "==> lsblk -f"
+        /usr/bin/lsblk -f
+        echo ""
+        echo "==> df -h"
+        /usr/bin/df -h
+        ;;
+      FreeBSD)
+        echo "==> gpart show"
+        /sbin/gpart show
+        if [ -x /sbin/zpool ]; then
+          echo ""
+          echo "==> zpool status"
+          /sbin/zpool status || true
+        fi
+        echo ""
+        echo "==> df -h"
+        /bin/df -h
+        ;;
+      *)
+        echo "disk-health: unsupported OS: ${OS}" >&2
+        exit 1
+        ;;
+    esac
     ;;
   smart-health)
-    [[ $# -eq 2 ]] || usage
+    [ "$#" -eq 2 ] || usage
     validate_dev "$2"
-    exec /usr/bin/smartctl -H -- "$2"
+    smartctl_bin="$(find_smartctl)"
+    exec "${smartctl_bin}" -H -- "$2"
     ;;
   smart-all)
-    [[ $# -eq 2 ]] || usage
+    [ "$#" -eq 2 ] || usage
     validate_dev "$2"
-    exec /usr/bin/smartctl -a -- "$2"
+    smartctl_bin="$(find_smartctl)"
+    exec "${smartctl_bin}" -a -- "$2"
     ;;
   *)
     usage

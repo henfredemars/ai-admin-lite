@@ -14,27 +14,31 @@ description: >-
 
 This machine allows user `ai` to run specific root-owned wrapper scripts via
 passwordless `sudo` (`NOPASSWD: /usr/local/sbin/ai-allowed/*`), configured by
-`setup-ai-allowed.sh` and `/etc/sudoers.d/ai-allowed`.
+`setup-ai-allowed.sh` (`/etc/sudoers.d/ai-allowed` on Linux,
+`/usr/local/etc/sudoers.d/ai-allowed` on FreeBSD).
+
+All wrappers are POSIX `sh` and support **Linux (Fedora)** and **FreeBSD**
+(truly Linux-specific wrappers refuse cleanly on FreeBSD).
 
 Always invoke wrappers by their **full path** with `sudo`.
 
 ## Available Wrappers
 
-| Command | Purpose | Arguments / Notes |
+| Command | Purpose | OS / Notes |
 | --- | --- | --- |
-| `sudo /usr/local/sbin/ai-allowed/dmesg-ro [flags]` | Read kernel ring buffer (`dmesg`) | Read-only flag allowlist only: `-T`/`--ctime`, `-H`/`--human`, `-t`/`--notime`, `-x`/`--decode`, `-k`/`--kernel`, `-u`/`--userspace`, `--nopager`, `--color=never\|always\|auto`. Rejects `-F`/`--file`, `-c`/`-C`, `-n`, etc. |
-| `sudo /usr/local/sbin/ai-allowed/journalctl-ro [flags]` | Query `systemd` journal logs (read-only) | Always passes `--no-pager`. Allowlist: `-u`/`--unit`, `-b`/`--boot`, `-p`/`--priority`, `-n`/`--lines`, `--since`, `--until`, `-k`/`--dmesg`, `-r`/`--reverse`, `-e`/`--pager-end`, `--no-pager`, `-o`/`--output` (`short\|short-iso\|short-precise\|cat\|json`). Blocks `--vacuum-*`, `--rotate`, `--flush`, `--file`, etc. |
-| `sudo /usr/local/sbin/ai-allowed/read-varlog <path>` | Read a regular file inside `/var/log/` | Single path under `/var/log/`. Canonicalized with `realpath -e`; rejects traversal and symlinks outside `/var/log/`. |
-| `sudo /usr/local/sbin/ai-allowed/dnf-history-ro [cmd]` | Inspect `dnf5` history & offline status | Subcommands: `list` (default), `info <id\|start-end>`, `check-update`, `offline-status`, `offline-log`. Read-only; never installs or removes packages. |
-| `sudo /usr/local/sbin/ai-allowed/selinux-diag [cmd]` | Read-only SELinux & AVC denial diagnostics | Subcommands: `status` (default: `getenforce` + `sestatus`), `avc [since]` (`ausearch -m avc -ts <since>`, default `today`). |
-| `sudo /usr/local/sbin/ai-allowed/disk-health [cmd]` | Read-only storage & SMART diagnostics | Subcommands: `overview` (default: `lsblk -f` + `df -h`), `smart-health <dev>`, `smart-all <dev>` (`<dev>` restricted to `/dev/sd*`, `/dev/nvme*n*`, `/dev/vd*`). |
-| `sudo /usr/local/sbin/ai-allowed/net-diag [section]` | Read-only network & firewall state | Section: `all` (default), `sockets` (`ss -tulpn`), `addr` (`ip -br addr`), `route` (`ip route`), `dns` (`resolvectl status`), `firewall` (`firewall-cmd --list-all`). |
-| `sudo /usr/local/sbin/ai-allowed/hw-info [section]` | Read-only DMI & thermal sensor info | Section: `all` (default), `bios`, `memory`, `system` (`dmidecode -t ...`), `sensors`. |
-| `sudo /usr/local/sbin/ai-allowed/stage-updates` | Download/stage updates only (no install, no reboot) | No arguments allowed. Runs PackageKit `pkcon` (`refresh` + `--only-download update`), system `flatpak update --system --no-deploy --assumeyes`, and `fwupdmgr refresh` + `get-updates` (check-only). |
-| `sudo /usr/local/sbin/ai-allowed/read-git --list <user> [relative-dir]` | List a directory inside `<user>`'s `~/git/` | Uses `getent passwd` + `realpath -e`; rejects traversal and symlinks outside `<home>/git/`. |
-| `sudo /usr/local/sbin/ai-allowed/read-git <user> <relative-path>` | Read a regular file inside `<user>`'s `~/git/` | Uses `getent passwd` + `realpath -e`; rejects traversal and symlinks outside `<home>/git/`. |
-| `sudo /usr/local/sbin/ai-allowed/poweroff` | Power off the machine | No arguments allowed. Runs `systemctl poweroff`. |
-| `sudo /usr/local/sbin/ai-allowed/reboot` | Reboot the machine | No arguments allowed. Runs `systemctl reboot`. |
+| `sudo /usr/local/sbin/ai-allowed/dmesg-ro [flags]` | Read kernel ring buffer (`dmesg`) | Linux: `-T`/`-H`/`-t`/`-x`/`-k`/`-u`/`--nopager`/`--color=...`. FreeBSD: `-a` only. Blocks `-F`/`-c`/`-C`/`-n`, etc. |
+| `sudo /usr/local/sbin/ai-allowed/journalctl-ro [flags]` | Query `systemd` journal logs (read-only) | **Linux/systemd only** (refuses on FreeBSD). Always passes `--no-pager`; blocks `--vacuum-*`, `--rotate`, `--flush`, `--file`, etc. |
+| `sudo /usr/local/sbin/ai-allowed/read-varlog <path>` | Read a regular file inside `/var/log/` | Linux & FreeBSD. Canonicalized with `realpath`; rejects traversal and symlinks outside `/var/log/`. |
+| `sudo /usr/local/sbin/ai-allowed/dnf-history-ro [cmd]` | Inspect `dnf5` history & offline status | **Linux/Fedora only** (refuses on FreeBSD). Subcommands: `list`, `info <id\|start-end>`, `check-update`, `offline-status`, `offline-log`. |
+| `sudo /usr/local/sbin/ai-allowed/selinux-diag [cmd]` | Read-only SELinux & AVC denial diagnostics | **Linux/SELinux only** (refuses on FreeBSD). Subcommands: `status`, `avc [since]`. |
+| `sudo /usr/local/sbin/ai-allowed/disk-health [cmd]` | Read-only storage & SMART diagnostics | Linux (`lsblk -f`, `df -h`, `/dev/sd*`/`nvme*n*`/`vd*`) & FreeBSD (`gpart show`, `zpool status`, `df -h`, `/dev/ada*`/`da*`/`nvd*`/`nvme*ns*`/`vtbd*`). |
+| `sudo /usr/local/sbin/ai-allowed/net-diag [section]` | Read-only network & firewall state | Linux (`ss`, `ip`, `resolvectl`, `firewall-cmd`) & FreeBSD (`sockstat -l`, `ifconfig`, `netstat -rn`, `/etc/resolv.conf`, `pfctl -sr`/`ipfw list`). |
+| `sudo /usr/local/sbin/ai-allowed/hw-info [section]` | Read-only DMI & thermal sensor info | Linux (`dmidecode`, `sensors`) & FreeBSD (`dmidecode` if installed / `sysctl hw.*`, `sysctl` temperature). |
+| `sudo /usr/local/sbin/ai-allowed/stage-updates` | Download/stage updates only (no install, no reboot) | No args. Linux: `pkcon` + `flatpak --no-deploy` + `fwupdmgr` check. FreeBSD: `pkg upgrade -F -y` + `freebsd-update fetch`. |
+| `sudo /usr/local/sbin/ai-allowed/read-git --list <user> [relative-dir]` | List a directory inside `<user>`'s `~/git/` | Linux & FreeBSD. Uses `getent passwd` + `realpath`; rejects traversal and symlinks outside `<home>/git/`. |
+| `sudo /usr/local/sbin/ai-allowed/read-git <user> <relative-path>` | Read a regular file inside `<user>`'s `~/git/` | Linux & FreeBSD. Uses `getent passwd` + `realpath`; rejects traversal and symlinks outside `<home>/git/`. |
+| `sudo /usr/local/sbin/ai-allowed/poweroff` | Power off the machine | No args. Linux: `systemctl poweroff`. FreeBSD: `/sbin/poweroff`. |
+| `sudo /usr/local/sbin/ai-allowed/reboot` | Reboot the machine | No args. Linux: `systemctl reboot`. FreeBSD: `/sbin/reboot`. |
 
 ## Guidelines
 
