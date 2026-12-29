@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-. /usr/local/lib/ai-admin-lite/common.sh
+. /usr/local/sbin/ai-allowed/common.sh
 
 # Read-only dnf5 history and offline transaction inspection (Fedora/Linux only).
 require_linux dnf-history-ro "Linux/dnf5" /usr/bin/dnf5

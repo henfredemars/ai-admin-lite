@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-. /usr/local/lib/ai-admin-lite/common.sh
+. /usr/local/sbin/ai-allowed/common.sh
 
 # Read-only dmesg wrapper with strict per-OS flag allowlists.
 # Linux: blocks -F/--file, -c/-C, -n, etc.

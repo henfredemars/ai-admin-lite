@@ -6,7 +6,7 @@ Scoped, root-owned `sudo` wrappers for user `ai` under `/usr/local/sbin/ai-allow
 
 ## Layout
 
-- `setup-ai-allowed.sh` — installs `lib/common.sh` into `/usr/local/lib/ai-admin-lite/common.sh` (`0644`), all wrappers from `wrappers/` into `/usr/local/sbin/ai-allowed/` (`0755`), and writes the sudoers drop-in (`0440`) to `/etc/sudoers.d/ai-allowed` (Linux, `root:root`) or `/usr/local/etc/sudoers.d/ai-allowed` (FreeBSD, `root:wheel`).
+- `setup-ai-allowed.sh` — installs `lib/common.sh` (`0644`, non-executable) and all wrappers from `wrappers/` (`0755`) into `/usr/local/sbin/ai-allowed/`, and writes the sudoers drop-in (`0440`) to `/etc/sudoers.d/ai-allowed` (Linux, `root:root`) or `/usr/local/etc/sudoers.d/ai-allowed` (FreeBSD, `root:wheel`).
 - `lib/common.sh` — shared POSIX `sh` helpers (`env -i` sanitization, OS detection, `realpath`, username/home lookup, regex validation, safe `cat`/`ls` exec).
 - `wrappers/` — individual wrapper scripts:
   - `dmesg-ro` — read-only `dmesg` with a strict flag allowlist

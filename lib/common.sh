@@ -1,7 +1,6 @@
 # Shared helper library for ai-admin-lite wrappers (POSIX sh).
-# Installed to /usr/local/lib/ai-admin-lite/common.sh (root-owned, mode 0644).
-# Intentionally located outside /usr/local/sbin/ai-allowed/ so it is not
-# directly runnable via sudo.
+# Installed to /usr/local/sbin/ai-allowed/common.sh (root-owned, mode 0644,
+# non-executable so it cannot be executed directly via sudo).
 
 # Immediately re-exec the calling wrapper with a strict env -i allowlist.
 # Inside a sourced file, "$0" and "$@" refer to the calling wrapper script.

@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-. /usr/local/lib/ai-admin-lite/common.sh
+. /usr/local/sbin/ai-allowed/common.sh
 
 # Read-only allowlist wrapper for common non-secret system configuration files.
 # Compatible with Linux (Fedora) and FreeBSD.

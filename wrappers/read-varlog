@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-. /usr/local/lib/ai-admin-lite/common.sh
+. /usr/local/sbin/ai-allowed/common.sh
 
 # Read-only wrapper for regular files strictly inside /var/log/.
 # Compatible with Linux and FreeBSD.

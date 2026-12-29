@@ -1,17 +1,15 @@
 #!/bin/sh
 set -eu
 
-# Installs scoped, root-owned sudo wrappers from ./wrappers/ into
-# /usr/local/sbin/ai-allowed/, the shared helper library into
-# /usr/local/lib/ai-admin-lite/common.sh, and configures sudoers.
-# Supports Linux (Fedora) and FreeBSD.
+# Installs scoped, root-owned sudo wrappers from ./wrappers/ and the shared
+# helper library (lib/common.sh) into /usr/local/sbin/ai-allowed/, and
+# configures sudoers. Supports Linux (Fedora) and FreeBSD.
 #
 # Usage: sudo sh ./setup-ai-allowed.sh
 
 TARGET_USER="${TARGET_USER:-ai}"
 OS="$(uname -s)"
 ALLOWED_DIR="/usr/local/sbin/ai-allowed"
-LIB_DIR="/usr/local/lib/ai-admin-lite"
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 WRAPPERS_DIR="${SCRIPT_DIR}/wrappers"
 LIB_SRC="${SCRIPT_DIR}/lib/common.sh"
@@ -60,11 +58,10 @@ fi
 
 # 1. Create root-owned directories (not writable by non-root users).
 install -d -o root -g "${ROOT_GROUP}" -m 0755 "${ALLOWED_DIR}"
-install -d -o root -g "${ROOT_GROUP}" -m 0755 "${LIB_DIR}"
 install -d -o root -g "${ROOT_GROUP}" -m 0750 "${SUDOERS_DIR}"
 
-# 2. Install shared helper library (outside ai-allowed/).
-install -o root -g "${ROOT_GROUP}" -m 0644 "${LIB_SRC}" "${LIB_DIR}/common.sh"
+# 2. Install shared helper library (non-executable, mode 0644).
+install -o root -g "${ROOT_GROUP}" -m 0644 "${LIB_SRC}" "${ALLOWED_DIR}/common.sh"
 
 # 3. Install every wrapper script from wrappers/.
 installed=""
@@ -100,7 +97,7 @@ visudo -cf "${TMP_SUDOERS}"
 install -o root -g "${ROOT_GROUP}" -m 0440 "${TMP_SUDOERS}" "${SUDOERS_FILE}"
 
 echo "Done (${OS})."
-echo "Library:   ${LIB_DIR}/common.sh"
 echo "Directory: ${ALLOWED_DIR}"
+echo "Library:   ${ALLOWED_DIR}/common.sh"
 echo "Sudoers:   ${SUDOERS_FILE}"
 echo "Installed: ${installed}"

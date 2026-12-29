@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-. /usr/local/lib/ai-admin-lite/common.sh
+. /usr/local/sbin/ai-allowed/common.sh
 
 # Read-only access to any user's SSH public keys (*.pub) and authorized_keys*
 # files strictly inside <user>'s ~/.ssh/. Compatible with Linux and FreeBSD.

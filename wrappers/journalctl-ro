@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-. /usr/local/lib/ai-admin-lite/common.sh
+. /usr/local/sbin/ai-allowed/common.sh
 
 # Read-only journalctl wrapper (Linux/systemd only).
 require_linux journalctl-ro "Linux/systemd"
