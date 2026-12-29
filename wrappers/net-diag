@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Read-only network and firewall diagnostics wrapper.
+
+usage() {
+  echo "Usage: net-diag [all|sockets|addr|route|dns|firewall]" >&2
+  exit 2
+}
+
+[[ $# -le 1 ]] || usage
+section="${1:-all}"
+
+run_sockets()  { echo "==> ss -tulpn"; /usr/bin/ss -tulpn; }
+run_addr()     { echo "==> ip -br addr"; /usr/bin/ip -br addr; }
+run_route()    { echo "==> ip route"; /usr/bin/ip route; }
+run_dns()      { echo "==> resolvectl status"; /usr/bin/resolvectl status; }
+run_firewall() { echo "==> firewall-cmd --list-all"; /usr/bin/firewall-cmd --list-all; }
+
+case "${section}" in
+  sockets)  run_sockets ;;
+  addr)     run_addr ;;
+  route)    run_route ;;
+  dns)      run_dns ;;
+  firewall) run_firewall ;;
+  all)
+    run_sockets;  echo ""
+    run_addr;     echo ""
+    run_route;    echo ""
+    run_dns;      echo ""
+    run_firewall
+    ;;
+  *) usage ;;
+esac

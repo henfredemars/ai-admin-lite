@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Read-only hardware, DMI, and thermal sensor diagnostics wrapper.
+
+usage() {
+  echo "Usage: hw-info [all|bios|memory|system|sensors]" >&2
+  exit 2
+}
+
+[[ $# -le 1 ]] || usage
+section="${1:-all}"
+
+run_bios()    { echo "==> dmidecode -t bios"; /usr/bin/dmidecode -t bios; }
+run_memory()  { echo "==> dmidecode -t memory"; /usr/bin/dmidecode -t memory; }
+run_system()  { echo "==> dmidecode -t system"; /usr/bin/dmidecode -t system; }
+run_sensors() { echo "==> sensors"; /usr/bin/sensors; }
+
+case "${section}" in
+  bios)    run_bios ;;
+  memory)  run_memory ;;
+  system)  run_system ;;
+  sensors) run_sensors ;;
+  all)
+    run_system;  echo ""
+    run_bios;    echo ""
+    run_memory;  echo ""
+    run_sensors
+    ;;
+  *) usage ;;
+esac

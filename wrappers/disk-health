@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Read-only storage and SMART health diagnostics wrapper.
+
+usage() {
+  echo "Usage:" >&2
+  echo "  disk-health overview" >&2
+  echo "  disk-health smart-health </dev/sdX|/dev/nvmeXnY|/dev/vdX>" >&2
+  echo "  disk-health smart-all </dev/sdX|/dev/nvmeXnY|/dev/vdX>" >&2
+  exit 2
+}
+
+validate_dev() {
+  local dev="$1"
+  if [[ ! "${dev}" =~ ^/dev/(sd[a-z]+|nvme[0-9]+n[0-9]+|vd[a-z]+)$ ]]; then
+    echo "disk-health: disallowed device path: ${dev}" >&2
+    exit 2
+  fi
+  if [[ ! -b "${dev}" ]]; then
+    echo "disk-health: not a block device: ${dev}" >&2
+    exit 1
+  fi
+}
+
+cmd="${1:-overview}"
+case "${cmd}" in
+  overview)
+    [[ $# -le 1 ]] || usage
+    echo "==> lsblk -f"
+    /usr/bin/lsblk -f
+    echo ""
+    echo "==> df -h"
+    /usr/bin/df -h
+    ;;
+  smart-health)
+    [[ $# -eq 2 ]] || usage
+    validate_dev "$2"
+    exec /usr/bin/smartctl -H -- "$2"
+    ;;
+  smart-all)
+    [[ $# -eq 2 ]] || usage
+    validate_dev "$2"
+    exec /usr/bin/smartctl -a -- "$2"
+    ;;
+  *)
+    usage
+    ;;
+esac

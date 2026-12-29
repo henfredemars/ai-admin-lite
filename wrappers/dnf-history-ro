@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Read-only dnf5 history and offline transaction inspection wrapper.
+
+usage() {
+  echo "Usage:" >&2
+  echo "  dnf-history-ro list" >&2
+  echo "  dnf-history-ro info <id|start-end>" >&2
+  echo "  dnf-history-ro check-update" >&2
+  echo "  dnf-history-ro offline-status" >&2
+  echo "  dnf-history-ro offline-log" >&2
+  exit 2
+}
+
+cmd="${1:-list}"
+case "${cmd}" in
+  list)
+    [[ $# -le 1 ]] || usage
+    exec /usr/bin/dnf5 history list
+    ;;
+  info)
+    [[ $# -eq 2 ]] || usage
+    if [[ ! "$2" =~ ^[0-9]+(-[0-9]+)?$ ]]; then
+      echo "dnf-history-ro: invalid transaction id: $2" >&2
+      exit 2
+    fi
+    exec /usr/bin/dnf5 history info "$2"
+    ;;
+  check-update)
+    [[ $# -eq 1 ]] || usage
+    rc=0
+    /usr/bin/dnf5 check-update || rc=$?
+    # dnf5 check-update returns 100 when updates are available.
+    if [[ "${rc}" -eq 0 || "${rc}" -eq 100 ]]; then
+      exit "${rc}"
+    fi
+    exit "${rc}"
+    ;;
+  offline-status)
+    [[ $# -eq 1 ]] || usage
+    exec /usr/bin/dnf5 offline status
+    ;;
+  offline-log)
+    [[ $# -eq 1 ]] || usage
+    exec /usr/bin/dnf5 offline log
+    ;;
+  *)
+    usage
+    ;;
+esac
