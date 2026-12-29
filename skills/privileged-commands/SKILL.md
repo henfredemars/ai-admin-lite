@@ -3,19 +3,20 @@ name: privileged-commands
 description: >-
   Reference for the scoped, passwordless sudo wrapper commands installed under
   /usr/local/sbin/ai-allowed/ on this machine. Use this skill whenever you need
-  to read dmesg or systemd journal logs, read files under /var/log, inspect
-  dnf5 history/offline status or SELinux AVC denials, check disk/SMART health,
-  network/firewall state, or hardware/sensor info, stage/download OS, Flatpak,
-  or firmware updates, read or list another user's ~/git directory, or power off
-  / reboot the machine.
+  to read dmesg or systemd journal logs, read files under /var/log or
+  allowlisted system configs, inspect dnf5 history/offline status or SELinux
+  AVC denials, check disk/SMART health, network/firewall state, or
+  hardware/sensor info, stage/download OS, Flatpak, or firmware updates, read
+  any user's SSH public/authorized keys, or power off / reboot the machine.
 ---
 
 # Privileged Commands (`/usr/local/sbin/ai-allowed/`)
 
 This machine allows user `ai` to run specific root-owned wrapper scripts via
-passwordless `sudo` (`NOPASSWD: /usr/local/sbin/ai-allowed/*`), configured by
-`setup-ai-allowed.sh` (`/etc/sudoers.d/ai-allowed` on Linux,
-`/usr/local/etc/sudoers.d/ai-allowed` on FreeBSD).
+passwordless `sudo` (explicit per-wrapper `NOPASSWD` entries under
+`/usr/local/sbin/ai-allowed/`), configured by `setup-ai-allowed.sh`
+(`/etc/sudoers.d/ai-allowed` on Linux, `/usr/local/etc/sudoers.d/ai-allowed` on
+FreeBSD).
 
 All wrappers are POSIX `sh` and support **Linux (Fedora)** and **FreeBSD**
 (truly Linux-specific wrappers refuse cleanly on FreeBSD).
@@ -36,8 +37,6 @@ Always invoke wrappers by their **full path** with `sudo`.
 | `sudo /usr/local/sbin/ai-allowed/net-diag [section]` | Read-only network & firewall state | Linux (`ss`, `ip`, `resolvectl`, `firewall-cmd`) & FreeBSD (`sockstat -l`, `ifconfig`, `netstat -rn`, `/etc/resolv.conf`, `pfctl -sr`/`ipfw list`). |
 | `sudo /usr/local/sbin/ai-allowed/hw-info [section]` | Read-only DMI & thermal sensor info | Linux (`dmidecode`, `sensors`) & FreeBSD (`dmidecode` if installed / `sysctl hw.*`, `sysctl` temperature). |
 | `sudo /usr/local/sbin/ai-allowed/stage-updates` | Download/stage updates only (no install, no reboot) | No args. Linux: `pkcon` + `flatpak --no-deploy` + `fwupdmgr` check. FreeBSD: `pkg upgrade -F -y` + `freebsd-update fetch`. |
-| `sudo /usr/local/sbin/ai-allowed/read-git --list <user> [relative-dir]` | List a directory inside `<user>`'s `~/git/` | Linux & FreeBSD. Uses `getent passwd` + `realpath`; rejects traversal and symlinks outside `<home>/git/`. |
-| `sudo /usr/local/sbin/ai-allowed/read-git <user> <relative-path>` | Read a regular file inside `<user>`'s `~/git/` | Linux & FreeBSD. Uses `getent passwd` + `realpath`; rejects traversal, symlinks outside `<home>/git/`, and common secret files (`.env`, private keys, `*.pem`/`*.key`, `*.tfstate`/`*.tfvars`, `secrets.{yml,yaml,json}`, `.git/config`, etc.). Allows templates like `.env.example` and `*.pub`. |
 | `sudo /usr/local/sbin/ai-allowed/read-ssh-pub --list <user>` | List public/authorized SSH key files in `<user>`'s `~/.ssh/` | Linux & FreeBSD. Lists only `authorized_keys`, `authorized_keys2`, and `*.pub`. |
 | `sudo /usr/local/sbin/ai-allowed/read-ssh-pub <user> <filename>` | Read a public/authorized SSH key file in `<user>`'s `~/.ssh/` | Linux & FreeBSD. Allows only `authorized_keys`, `authorized_keys2`, and `*.pub`. Verifies resolved target basename too (blocks symlinks to private keys). |
 | `sudo /usr/local/sbin/ai-allowed/poweroff` | Power off the machine | No args. Linux: `systemctl poweroff`. FreeBSD: `/sbin/poweroff`. |

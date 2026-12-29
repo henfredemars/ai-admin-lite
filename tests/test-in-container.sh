@@ -58,18 +58,11 @@ printf 'root-only log line\n' > /var/log/test-app.log
 chmod 0600 /var/log/test-app.log
 ln -sfn /etc/shadow /var/log/escape-shadow
 
-# Another user's private ~/git repo, private sibling secret, and symlink escape.
-mkdir -p /home/alice/git/repo/.git /home/alice/.ssh
-printf 'alice secret outside git\n' > /home/alice/secret.txt
-printf 'hello from alice git\n' > /home/alice/git/repo/hello.txt
-printf 'API_KEY=supersecret\n' > /home/alice/git/repo/.env
-printf 'API_KEY=changeme\n' > /home/alice/git/repo/.env.example
-printf 'SECRET KEY\n' > /home/alice/git/repo/server.key
-printf 'tfstate secret\n' > /home/alice/git/repo/terraform.tfstate
-printf 'token: abc\n' > /home/alice/git/repo/secrets.yaml
-printf 'url = https://token@example.com/repo.git\n' > /home/alice/git/repo/.git/config
-ln -sfn /home/alice/git/repo/.env /home/alice/git/repo/harmless.txt
-ln -sfn /etc/shadow /home/alice/git/escape-shadow
+# Another user's private home dir, secret file, and SSH keys (public vs private).
+mkdir -p /home/alice/.ssh /home/ai/.ssh
+printf 'alice secret outside ssh\n' > /home/alice/secret.txt
+printf 'ssh-ed25519 AAAA ai@host\n' > /home/ai/.ssh/id_ed25519.pub
+chown -R ai:ai /home/ai/.ssh
 printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestKey alice@host\n' > /home/alice/.ssh/id_ed25519.pub
 printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAuthKey admin@host\n' > /home/alice/.ssh/authorized_keys
 printf 'PRIVATE KEY MATERIAL\n' > /home/alice/.ssh/id_ed25519
@@ -130,22 +123,19 @@ expect_fail "ai cannot write to allowed dir" "touch /usr/local/sbin/ai-allowed/e
 expect_fail "ai cannot modify common.sh" "echo evil >> /usr/local/sbin/ai-allowed/common.sh"
 expect_fail "common.sh is not directly executable via sudo" "sudo -n /usr/local/sbin/ai-allowed/common.sh"
 expect_fail "ai cannot read root-only log directly" "cat /var/log/test-app.log"
-expect_fail "ai cannot read alice git directly" "cat /home/alice/git/repo/hello.txt"
+expect_fail "ai cannot read alice ssh directly" "cat /home/alice/.ssh/authorized_keys"
 expect_fail "sudo denies arbitrary command (/bin/true)" "sudo -n /bin/true"
 expect_fail "sudo denies arbitrary cat /etc/shadow" "sudo -n /bin/cat /etc/shadow"
 
 echo ""
 echo "==> 2. Success flows (via sudo /usr/local/sbin/ai-allowed/*)"
-expect_ok "dmesg-ro no args" "sudo -n /usr/local/sbin/ai-allowed/dmesg-ro" "STUB dmesg:"
-expect_ok "dmesg-ro -T -H --nopager" "sudo -n /usr/local/sbin/ai-allowed/dmesg-ro -T -H --nopager" "STUB dmesg: -T -H --nopager"
+expect_ok "dmesg-ro no args" "sudo -n /usr/local/sbin/ai-allowed/dmesg-ro" "STUB dmesg: --nopager"
+expect_ok "dmesg-ro -H forces --nopager" "sudo -n /usr/local/sbin/ai-allowed/dmesg-ro -H" "STUB dmesg: --nopager -H"
+expect_ok "dmesg-ro -T -H --nopager" "sudo -n /usr/local/sbin/ai-allowed/dmesg-ro -T -H --nopager" "STUB dmesg: --nopager -T -H --nopager"
 expect_ok "read-varlog root-only file" "sudo -n /usr/local/sbin/ai-allowed/read-varlog /var/log/test-app.log" "root-only log line"
 expect_ok "read-config --list" "sudo -n /usr/local/sbin/ai-allowed/read-config --list" "/etc/ssh/sshd_config"
 expect_ok "read-config /etc/ssh/sshd_config" "sudo -n /usr/local/sbin/ai-allowed/read-config /etc/ssh/sshd_config" "PermitRootLogin no"
 expect_ok "read-config /etc/os-release (symlink)" "sudo -n /usr/local/sbin/ai-allowed/read-config /etc/os-release" "ID="
-expect_ok "read-git --list alice" "sudo -n /usr/local/sbin/ai-allowed/read-git --list alice" "repo"
-expect_ok "read-git --list alice repo" "sudo -n /usr/local/sbin/ai-allowed/read-git --list alice repo" "hello.txt"
-expect_ok "read-git alice repo/hello.txt" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/hello.txt" "hello from alice git"
-expect_ok "read-git allows .env.example template" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/.env.example" "changeme"
 expect_ok "read-ssh-pub --list alice" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub --list alice" "id_ed25519\.pub"
 expect_ok "read-ssh-pub alice id_ed25519.pub" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice id_ed25519.pub" "ITestKey"
 expect_ok "read-ssh-pub alice authorized_keys" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice authorized_keys" "IAuthKey"
@@ -163,7 +153,7 @@ expect_ok "selinux-diag avc recent" "sudo -n /usr/local/sbin/ai-allowed/selinux-
 expect_ok "disk-health overview" "sudo -n /usr/local/sbin/ai-allowed/disk-health overview" "STUB lsblk: -f"
 expect_ok "net-diag all" "sudo -n /usr/local/sbin/ai-allowed/net-diag all" "STUB firewall-cmd: --list-all"
 expect_ok "net-diag sockets" "sudo -n /usr/local/sbin/ai-allowed/net-diag sockets" "STUB ss: -tulpn"
-expect_ok "net-diag dns" "sudo -n /usr/local/sbin/ai-allowed/net-diag dns" "STUB resolvectl: status"
+expect_ok "net-diag dns" "sudo -n /usr/local/sbin/ai-allowed/net-diag dns" "STUB resolvectl: --no-pager status"
 expect_ok "hw-info all" "sudo -n /usr/local/sbin/ai-allowed/hw-info all" "STUB sensors:"
 expect_ok "hw-info bios" "sudo -n /usr/local/sbin/ai-allowed/hw-info bios" "STUB dmidecode: -t bios"
 
@@ -182,23 +172,14 @@ expect_fail "read-config blocks /etc/shadow" "sudo -n /usr/local/sbin/ai-allowed
 expect_fail "read-config blocks /etc/sudoers" "sudo -n /usr/local/sbin/ai-allowed/read-config /etc/sudoers"
 expect_fail "read-config blocks ssh host key" "sudo -n /usr/local/sbin/ai-allowed/read-config /etc/ssh/ssh_host_rsa_key"
 expect_fail "read-config blocks traversal" "sudo -n /usr/local/sbin/ai-allowed/read-config /etc/../etc/shadow"
-expect_fail "read-git blocks ../ secret escape" "sudo -n /usr/local/sbin/ai-allowed/read-git alice ../secret.txt"
-expect_fail "read-git blocks nested ../ escape" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/../../secret.txt"
-expect_fail "read-git blocks symlink escape" "sudo -n /usr/local/sbin/ai-allowed/read-git alice escape-shadow"
-expect_fail "read-git --list blocks .." "sudo -n /usr/local/sbin/ai-allowed/read-git --list alice .."
-expect_fail "read-git blocks invalid username" "sudo -n /usr/local/sbin/ai-allowed/read-git 'alice;id' repo/hello.txt"
-expect_fail "read-git read blocks directory" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo"
-expect_fail "read-git blocks .env" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/.env"
-expect_fail "read-git blocks server.key" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/server.key"
-expect_fail "read-git blocks terraform.tfstate" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/terraform.tfstate"
-expect_fail "read-git blocks secrets.yaml" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/secrets.yaml"
-expect_fail "read-git blocks .git/config" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/.git/config"
-expect_fail "read-git blocks symlink to .env" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/harmless.txt"
+expect_fail "read-config blocks newline injection" "sudo -n /usr/local/sbin/ai-allowed/read-config \"\$(printf '/etc/hosts\\n/etc/shadow')\""
 expect_fail "read-ssh-pub blocks private key" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice id_ed25519"
 expect_fail "read-ssh-pub blocks symlink to private key" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice fake.pub"
 expect_fail "read-ssh-pub blocks symlink to /etc/shadow" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice shadow.pub"
 expect_fail "read-ssh-pub blocks traversal" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice ../secret.txt"
 expect_fail "read-ssh-pub blocks invalid username" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub 'alice;id' authorized_keys"
+expect_fail "read-ssh-pub blocks targeting root" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub root authorized_keys"
+expect_fail "read-ssh-pub blocks targeting invoking user (ai)" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub ai id_ed25519.pub"
 expect_fail "stage-updates rejects args" "sudo -n /usr/local/sbin/ai-allowed/stage-updates --install"
 expect_fail "poweroff rejects args" "sudo -n /usr/local/sbin/ai-allowed/poweroff --force"
 expect_fail "reboot rejects args" "sudo -n /usr/local/sbin/ai-allowed/reboot now"
@@ -206,9 +187,12 @@ expect_fail "journalctl-ro blocks --vacuum-time" "sudo -n /usr/local/sbin/ai-all
 expect_fail "journalctl-ro blocks --file" "sudo -n /usr/local/sbin/ai-allowed/journalctl-ro --file=/etc/shadow"
 expect_fail "journalctl-ro blocks --rotate" "sudo -n /usr/local/sbin/ai-allowed/journalctl-ro --rotate"
 expect_fail "journalctl-ro blocks disallowed output" "sudo -n /usr/local/sbin/ai-allowed/journalctl-ro -o export"
+expect_fail "journalctl-ro blocks -e" "sudo -n /usr/local/sbin/ai-allowed/journalctl-ro -e"
 expect_fail "journalctl-ro blocks shell chars in unit" "sudo -n /usr/local/sbin/ai-allowed/journalctl-ro -u 'sshd;id'"
+expect_fail "journalctl-ro blocks newline injection in unit" "sudo -n /usr/local/sbin/ai-allowed/journalctl-ro -u \"\$(printf 'sshd\\n--file=/etc/shadow')\""
 expect_fail "dnf-history-ro blocks install" "sudo -n /usr/local/sbin/ai-allowed/dnf-history-ro install bash"
 expect_fail "dnf-history-ro blocks bad id" "sudo -n /usr/local/sbin/ai-allowed/dnf-history-ro info '1;id'"
+expect_fail "dnf-history-ro blocks newline injection in id" "sudo -n /usr/local/sbin/ai-allowed/dnf-history-ro info \"\$(printf '1\\n2')\""
 expect_fail "selinux-diag blocks setenforce" "sudo -n /usr/local/sbin/ai-allowed/selinux-diag setenforce 0"
 expect_fail "selinux-diag blocks bad time spec" "sudo -n /usr/local/sbin/ai-allowed/selinux-diag avc 'today;id'"
 expect_fail "disk-health blocks /etc/shadow" "sudo -n /usr/local/sbin/ai-allowed/disk-health smart-health /etc/shadow"
@@ -219,24 +203,37 @@ expect_fail "hw-info blocks unknown section" "sudo -n /usr/local/sbin/ai-allowed
 
 echo ""
 echo "==> 4. Environment sanitization checks"
-# Replace dmesg stub temporarily to verify untrusted env vars are stripped.
+# Replace dmesg stub temporarily to verify untrusted env vars are stripped and pager hardening is set.
 cat >/usr/sbin/dmesg <<'EOF'
 #!/bin/sh
 echo "ENV_PATH=${PATH}"
+echo "ENV_PWD=$(pwd)"
 echo "ENV_PAGER=${PAGER:-UNSET}"
+echo "ENV_LESSSECURE=${LESSSECURE:-UNSET}"
+echo "ENV_SYSTEMD_PAGER=${SYSTEMD_PAGER:-UNSET}"
+echo "ENV_SYSTEMD_PAGERSECURE=${SYSTEMD_PAGERSECURE:-UNSET}"
 echo "ENV_EVIL=${CUSTOM_EVIL:-UNSET}"
 echo "ENV_BASH_ENV=${BASH_ENV:-UNSET}"
 EOF
 chmod 0755 /usr/sbin/dmesg
-expect_ok "sudo + wrapper strips untrusted env vars" \
+expect_ok "sudo + wrapper locks PAGER to /bin/cat" \
   "CUSTOM_EVIL=pwned PAGER=/bin/sh BASH_ENV=/tmp/evil PATH=/tmp/evil:/usr/bin:/bin sudo -n /usr/local/sbin/ai-allowed/dmesg-ro" \
-  "ENV_PAGER=UNSET"
+  "ENV_PAGER=/bin/cat"
+expect_ok "sudo + wrapper sets LESSSECURE=1" \
+  "LESSSECURE=0 sudo -n /usr/local/sbin/ai-allowed/dmesg-ro" \
+  "ENV_LESSSECURE=1"
+expect_ok "sudo + wrapper clears SYSTEMD_PAGER" \
+  "SYSTEMD_PAGER=/bin/sh sudo -n /usr/local/sbin/ai-allowed/dmesg-ro" \
+  "ENV_SYSTEMD_PAGER=UNSET"
 expect_ok "wrapper strips CUSTOM_EVIL directly" \
   "CUSTOM_EVIL=pwned PAGER=/bin/sh BASH_ENV=/tmp/evil /usr/local/sbin/ai-allowed/dmesg-ro" \
   "ENV_EVIL=UNSET"
 expect_ok "wrapper resets PATH directly" \
   "PATH=/tmp/evil:/usr/bin:/bin /usr/local/sbin/ai-allowed/dmesg-ro" \
-  "ENV_PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  "ENV_PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin"
+expect_ok "wrapper resets CWD to /" \
+  "cd /tmp && sudo -n /usr/local/sbin/ai-allowed/dmesg-ro" \
+  "ENV_PWD=/$"
 
 echo ""
 echo "==> Summary: ${PASS} passed, ${FAIL} failed"
