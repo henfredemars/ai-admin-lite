@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 
+if [ "${_AI_ADMIN_LITE_CLEAN:-}" != "1" ]; then
+  exec /usr/bin/env -i _AI_ADMIN_LITE_CLEAN=1 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="/root" USER="root" LOGNAME="root" LANG="C" LC_ALL="C" "$0" "$@"
+fi
+
 if [ "$#" -ne 0 ]; then
   echo "poweroff: no arguments allowed" >&2
   exit 2

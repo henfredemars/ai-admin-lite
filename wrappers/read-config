@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 
+if [ "${_AI_ADMIN_LITE_CLEAN:-}" != "1" ]; then
+  exec /usr/bin/env -i _AI_ADMIN_LITE_CLEAN=1 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="/root" USER="root" LOGNAME="root" LANG="C" LC_ALL="C" "$0" "$@"
+fi
+
 # Read-only allowlist wrapper for common non-secret system configuration files.
 # Explicitly avoids shadow/master.passwd, private keys, Wi-Fi PSKs, tokens,
 # WireGuard configs, and sudoers. Compatible with Linux (Fedora) and FreeBSD.

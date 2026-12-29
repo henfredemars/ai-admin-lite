@@ -79,6 +79,8 @@ trap 'rm -f "${TMP_SUDOERS}"' EXIT
 cat >"${TMP_SUDOERS}" <<EOF
 # Managed by setup-ai-allowed.sh (${OS})
 # Only root may place or modify executables in ${ALLOWED_DIR}.
+Defaults:${TARGET_USER} env_reset
+Defaults:${TARGET_USER} secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 ${TARGET_USER} ALL=(root) NOPASSWD: ${ALLOWED_DIR}/*
 EOF
 

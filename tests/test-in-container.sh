@@ -215,5 +215,26 @@ expect_fail "net-diag blocks unknown section" "sudo -n /usr/local/sbin/ai-allowe
 expect_fail "hw-info blocks unknown section" "sudo -n /usr/local/sbin/ai-allowed/hw-info --dump-bin"
 
 echo ""
+echo "==> 4. Environment sanitization checks"
+# Replace dmesg stub temporarily to verify untrusted env vars are stripped.
+cat >/usr/sbin/dmesg <<'EOF'
+#!/bin/sh
+echo "ENV_PATH=${PATH}"
+echo "ENV_PAGER=${PAGER:-UNSET}"
+echo "ENV_EVIL=${CUSTOM_EVIL:-UNSET}"
+echo "ENV_BASH_ENV=${BASH_ENV:-UNSET}"
+EOF
+chmod 0755 /usr/sbin/dmesg
+expect_ok "sudo + wrapper strips untrusted env vars" \
+  "CUSTOM_EVIL=pwned PAGER=/bin/sh BASH_ENV=/tmp/evil PATH=/tmp/evil:/usr/bin:/bin sudo -n /usr/local/sbin/ai-allowed/dmesg-ro" \
+  "ENV_PAGER=UNSET"
+expect_ok "wrapper strips CUSTOM_EVIL directly" \
+  "CUSTOM_EVIL=pwned PAGER=/bin/sh BASH_ENV=/tmp/evil /usr/local/sbin/ai-allowed/dmesg-ro" \
+  "ENV_EVIL=UNSET"
+expect_ok "wrapper resets PATH directly" \
+  "PATH=/tmp/evil:/usr/bin:/bin /usr/local/sbin/ai-allowed/dmesg-ro" \
+  "ENV_PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+echo ""
 echo "==> Summary: ${PASS} passed, ${FAIL} failed"
 [ "${FAIL}" -eq 0 ]

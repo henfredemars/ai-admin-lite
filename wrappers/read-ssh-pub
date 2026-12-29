@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 
+if [ "${_AI_ADMIN_LITE_CLEAN:-}" != "1" ]; then
+  exec /usr/bin/env -i _AI_ADMIN_LITE_CLEAN=1 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="/root" USER="root" LOGNAME="root" LANG="C" LC_ALL="C" "$0" "$@"
+fi
+
 # Read-only access to any user's SSH public keys (*.pub) and authorized_keys*
 # files strictly inside <user>'s ~/.ssh/. Never exposes private keys or other
 # files in ~/.ssh/. Compatible with Linux and FreeBSD.
