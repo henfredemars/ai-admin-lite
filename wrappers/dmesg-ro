@@ -1,15 +1,11 @@
 #!/bin/sh
 set -eu
-
-if [ "${_AI_ADMIN_LITE_CLEAN:-}" != "1" ]; then
-  exec /usr/bin/env -i _AI_ADMIN_LITE_CLEAN=1 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="/root" USER="root" LOGNAME="root" LANG="C" LC_ALL="C" "$0" "$@"
-fi
+. /usr/local/lib/ai-admin-lite/common.sh
 
 # Read-only dmesg wrapper with strict per-OS flag allowlists.
 # Linux: blocks -F/--file, -c/-C, -n, etc.
 # FreeBSD: blocks -c (clear), -M/-N (core/system), etc.
 
-OS="$(uname -s)"
 case "${OS}" in
   Linux)
     for arg in "$@"; do
@@ -17,8 +13,7 @@ case "${OS}" in
         -T|--ctime|-H|--human|-t|--notime|-x|--decode|-k|--kernel|-u|--userspace|--nopager|--color=never|--color=always|--color=auto)
           ;;
         *)
-          echo "dmesg-ro: disallowed argument: ${arg}" >&2
-          exit 2
+          die "dmesg-ro: disallowed argument: ${arg}"
           ;;
       esac
     done
@@ -27,18 +22,13 @@ case "${OS}" in
   FreeBSD)
     for arg in "$@"; do
       case "${arg}" in
-        -a)
-          ;;
-        *)
-          echo "dmesg-ro: disallowed argument on FreeBSD: ${arg}" >&2
-          exit 2
-          ;;
+        -a) ;;
+        *) die "dmesg-ro: disallowed argument on FreeBSD: ${arg}" ;;
       esac
     done
     exec /sbin/dmesg "$@"
     ;;
   *)
-    echo "dmesg-ro: unsupported OS: ${OS}" >&2
-    exit 1
+    die "dmesg-ro: unsupported OS: ${OS}" 1
     ;;
 esac

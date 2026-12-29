@@ -1,18 +1,9 @@
 #!/bin/sh
 set -eu
-
-if [ "${_AI_ADMIN_LITE_CLEAN:-}" != "1" ]; then
-  exec /usr/bin/env -i _AI_ADMIN_LITE_CLEAN=1 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="/root" USER="root" LOGNAME="root" LANG="C" LC_ALL="C" "$0" "$@"
-fi
+. /usr/local/lib/ai-admin-lite/common.sh
 
 # Read-only SELinux and AVC denial diagnostics (Linux/SELinux only).
-# Refuses cleanly on FreeBSD.
-
-OS="$(uname -s)"
-if [ "${OS}" != "Linux" ] || [ ! -x /usr/bin/getenforce ]; then
-  echo "selinux-diag: unsupported on ${OS} (Linux/SELinux only)" >&2
-  exit 1
-fi
+require_linux selinux-diag "Linux/SELinux" /usr/bin/getenforce
 
 usage() {
   echo "Usage:" >&2
@@ -34,13 +25,9 @@ case "${cmd}" in
   avc)
     [ "$#" -le 2 ] || usage
     since="${2:-today}"
-    printf '%s' "${since}" | grep -Eq '^[a-zA-Z0-9:/._-]+$' || {
-      echo "selinux-diag: invalid time specifier: ${since}" >&2
-      exit 2
-    }
+    validate_regex "${since}" '^[a-zA-Z0-9:/._-]+$' || die "selinux-diag: invalid time specifier: ${since}"
     rc=0
     /usr/bin/ausearch -m avc -ts "${since}" || rc=$?
-    # ausearch returns 1 when no matches are found.
     if [ "${rc}" -eq 1 ]; then
       echo "No AVC denials found since '${since}'."
       exit 0

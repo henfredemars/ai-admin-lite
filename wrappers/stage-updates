@@ -1,20 +1,13 @@
 #!/bin/sh
 set -eu
-
-if [ "${_AI_ADMIN_LITE_CLEAN:-}" != "1" ]; then
-  exec /usr/bin/env -i _AI_ADMIN_LITE_CLEAN=1 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="/root" USER="root" LOGNAME="root" LANG="C" LC_ALL="C" "$0" "$@"
-fi
+. /usr/local/lib/ai-admin-lite/common.sh
 
 # Downloads/stages updates ONLY (never installs, never reboots).
 # Linux/Fedora: PackageKit (pkcon), system Flatpak (--no-deploy), fwupdmgr (check-only).
 # FreeBSD: pkg (fetch-only with -F) and freebsd-update (fetch-only if present).
 
-if [ "$#" -ne 0 ]; then
-  echo "stage-updates: no arguments allowed" >&2
-  exit 2
-fi
+[ "$#" -eq 0 ] || die "stage-updates: no arguments allowed"
 
-OS="$(uname -s)"
 case "${OS}" in
   Linux)
     echo "==> PackageKit (RPM / OS updates, download-only)"
@@ -33,7 +26,6 @@ case "${OS}" in
       /usr/bin/fwupdmgr refresh || true
       rc=0
       /usr/bin/fwupdmgr get-updates || rc=$?
-      # fwupdmgr returns exit code 2 when no updates are available.
       if [ "${rc}" -ne 0 ] && [ "${rc}" -ne 2 ]; then
         exit "${rc}"
       fi
@@ -52,7 +44,6 @@ case "${OS}" in
     fi
     ;;
   *)
-    echo "stage-updates: unsupported OS: ${OS}" >&2
-    exit 1
+    die "stage-updates: unsupported OS: ${OS}" 1
     ;;
 esac

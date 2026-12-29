@@ -1,25 +1,11 @@
 #!/bin/sh
 set -eu
+. /usr/local/lib/ai-admin-lite/common.sh
 
-if [ "${_AI_ADMIN_LITE_CLEAN:-}" != "1" ]; then
-  exec /usr/bin/env -i _AI_ADMIN_LITE_CLEAN=1 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="/root" USER="root" LOGNAME="root" LANG="C" LC_ALL="C" "$0" "$@"
-fi
+[ "$#" -eq 0 ] || die "poweroff: no arguments allowed"
 
-if [ "$#" -ne 0 ]; then
-  echo "poweroff: no arguments allowed" >&2
-  exit 2
-fi
-
-OS="$(uname -s)"
 case "${OS}" in
-  Linux)
-    exec /usr/bin/systemctl poweroff
-    ;;
-  FreeBSD)
-    exec /sbin/poweroff
-    ;;
-  *)
-    echo "poweroff: unsupported OS: ${OS}" >&2
-    exit 1
-    ;;
+  Linux)   exec /usr/bin/systemctl poweroff ;;
+  FreeBSD) exec /sbin/poweroff ;;
+  *)       die "poweroff: unsupported OS: ${OS}" 1 ;;
 esac

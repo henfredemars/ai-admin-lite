@@ -2,7 +2,8 @@
 set -eu
 
 # Installs scoped, root-owned sudo wrappers from ./wrappers/ into
-# /usr/local/sbin/ai-allowed/ and configures sudoers.
+# /usr/local/sbin/ai-allowed/, the shared helper library into
+# /usr/local/lib/ai-admin-lite/common.sh, and configures sudoers.
 # Supports Linux (Fedora) and FreeBSD.
 #
 # Usage: sudo sh ./setup-ai-allowed.sh
@@ -10,8 +11,10 @@ set -eu
 TARGET_USER="${TARGET_USER:-ai}"
 OS="$(uname -s)"
 ALLOWED_DIR="/usr/local/sbin/ai-allowed"
+LIB_DIR="/usr/local/lib/ai-admin-lite"
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 WRAPPERS_DIR="${SCRIPT_DIR}/wrappers"
+LIB_SRC="${SCRIPT_DIR}/lib/common.sh"
 
 case "${OS}" in
   Linux)
@@ -40,6 +43,11 @@ if [ ! -d "${WRAPPERS_DIR}" ]; then
   exit 1
 fi
 
+if [ ! -f "${LIB_SRC}" ]; then
+  echo "Error: shared library not found: ${LIB_SRC}" >&2
+  exit 1
+fi
+
 if ! command -v visudo >/dev/null 2>&1; then
   echo "Error: visudo is required to validate sudoers syntax." >&2
   exit 1
@@ -50,11 +58,15 @@ if ! command -v realpath >/dev/null 2>&1; then
   exit 1
 fi
 
-# 1. Create the root-owned wrapper directory (not writable by non-root users).
+# 1. Create root-owned directories (not writable by non-root users).
 install -d -o root -g "${ROOT_GROUP}" -m 0755 "${ALLOWED_DIR}"
+install -d -o root -g "${ROOT_GROUP}" -m 0755 "${LIB_DIR}"
 install -d -o root -g "${ROOT_GROUP}" -m 0750 "${SUDOERS_DIR}"
 
-# 2. Install every wrapper script from wrappers/.
+# 2. Install shared helper library (outside ai-allowed/).
+install -o root -g "${ROOT_GROUP}" -m 0644 "${LIB_SRC}" "${LIB_DIR}/common.sh"
+
+# 3. Install every wrapper script from wrappers/.
 installed=""
 for src in "${WRAPPERS_DIR}"/*; do
   [ -f "${src}" ] || continue
@@ -72,7 +84,7 @@ if [ -z "${installed}" ]; then
   exit 1
 fi
 
-# 3. Write and validate the single sudoers drop-in.
+# 4. Write and validate the single sudoers drop-in.
 TMP_SUDOERS="$(mktemp)"
 trap 'rm -f "${TMP_SUDOERS}"' EXIT
 
@@ -88,6 +100,7 @@ visudo -cf "${TMP_SUDOERS}"
 install -o root -g "${ROOT_GROUP}" -m 0440 "${TMP_SUDOERS}" "${SUDOERS_FILE}"
 
 echo "Done (${OS})."
+echo "Library:   ${LIB_DIR}/common.sh"
 echo "Directory: ${ALLOWED_DIR}"
 echo "Sudoers:   ${SUDOERS_FILE}"
 echo "Installed: ${installed}"

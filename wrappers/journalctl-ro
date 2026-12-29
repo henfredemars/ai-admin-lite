@@ -1,18 +1,9 @@
 #!/bin/sh
 set -eu
-
-if [ "${_AI_ADMIN_LITE_CLEAN:-}" != "1" ]; then
-  exec /usr/bin/env -i _AI_ADMIN_LITE_CLEAN=1 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="/root" USER="root" LOGNAME="root" LANG="C" LC_ALL="C" "$0" "$@"
-fi
+. /usr/local/lib/ai-admin-lite/common.sh
 
 # Read-only journalctl wrapper (Linux/systemd only).
-# Refuses cleanly on non-Linux OSes such as FreeBSD.
-
-OS="$(uname -s)"
-if [ "${OS}" != "Linux" ]; then
-  echo "journalctl-ro: unsupported on ${OS} (Linux/systemd only)" >&2
-  exit 1
-fi
+require_linux journalctl-ro "Linux/systemd"
 
 usage() {
   echo "Usage: journalctl-ro [allowed flags]" >&2
@@ -23,10 +14,6 @@ usage() {
   exit 2
 }
 
-is_valid() {
-  printf '%s' "$1" | grep -Eq "$2"
-}
-
 validate_args() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -35,11 +22,11 @@ validate_args() {
         ;;
       -u|--unit)
         [ "$#" -ge 2 ] || usage
-        is_valid "$2" '^[a-zA-Z0-9@._:-]+$' || { echo "journalctl-ro: invalid unit name: $2" >&2; exit 2; }
+        validate_regex "$2" '^[a-zA-Z0-9@._:-]+$' || die "journalctl-ro: invalid unit name: $2"
         shift 2
         ;;
       -b|--boot)
-        if [ "$#" -ge 2 ] && is_valid "$2" '^(-?[0-9]+|[0-9a-fA-F]{32})$'; then
+        if [ "$#" -ge 2 ] && validate_regex "$2" '^(-?[0-9]+|[0-9a-fA-F]{32})$'; then
           shift 2
         else
           shift
@@ -47,30 +34,29 @@ validate_args() {
         ;;
       -p|--priority)
         [ "$#" -ge 2 ] || usage
-        is_valid "$2" '^[a-zA-Z0-9.]+$' || { echo "journalctl-ro: invalid priority: $2" >&2; exit 2; }
+        validate_regex "$2" '^[a-zA-Z0-9.]+$' || die "journalctl-ro: invalid priority: $2"
         shift 2
         ;;
       -n|--lines)
         [ "$#" -ge 2 ] || usage
-        is_valid "$2" '^[0-9]+$' || { echo "journalctl-ro: invalid line count: $2" >&2; exit 2; }
+        validate_regex "$2" '^[0-9]+$' || die "journalctl-ro: invalid line count: $2"
         shift 2
         ;;
       --since|--until)
         [ "$#" -ge 2 ] || usage
-        is_valid "$2" '^[a-zA-Z0-9:+./ _-]+$' || { echo "journalctl-ro: invalid time expression: $2" >&2; exit 2; }
+        validate_regex "$2" '^[a-zA-Z0-9:+./ _-]+$' || die "journalctl-ro: invalid time expression: $2"
         shift 2
         ;;
       -o|--output)
         [ "$#" -ge 2 ] || usage
         case "$2" in
           short|short-iso|short-precise|cat|json) ;;
-          *) echo "journalctl-ro: disallowed output format: $2" >&2; exit 2 ;;
+          *) die "journalctl-ro: disallowed output format: $2" ;;
         esac
         shift 2
         ;;
       *)
-        echo "journalctl-ro: disallowed argument: $1" >&2
-        exit 2
+        die "journalctl-ro: disallowed argument: $1"
         ;;
     esac
   done

@@ -1,36 +1,16 @@
 #!/bin/sh
 set -eu
-
-if [ "${_AI_ADMIN_LITE_CLEAN:-}" != "1" ]; then
-  exec /usr/bin/env -i _AI_ADMIN_LITE_CLEAN=1 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="/root" USER="root" LOGNAME="root" LANG="C" LC_ALL="C" "$0" "$@"
-fi
+. /usr/local/lib/ai-admin-lite/common.sh
 
 # Read-only hardware, DMI, and thermal sensor diagnostics wrapper.
 # Compatible with Linux and FreeBSD.
 
-OS="$(uname -s)"
-
-usage() {
-  echo "Usage: hw-info [all|bios|memory|system|sensors]" >&2
-  exit 2
-}
-
-[ "$#" -le 1 ] || usage
+[ "$#" -le 1 ] || die "Usage: hw-info [all|bios|memory|system|sensors]"
 section="${1:-all}"
-
-find_dmidecode() {
-  for p in /usr/bin/dmidecode /usr/sbin/dmidecode /usr/local/sbin/dmidecode; do
-    if [ -x "${p}" ]; then
-      printf '%s\n' "${p}"
-      return 0
-    fi
-  done
-  return 1
-}
 
 run_dmi() {
   dtype="$1"
-  if dmidecode_bin="$(find_dmidecode)"; then
+  if dmidecode_bin="$(find_exec dmidecode /usr/bin/dmidecode /usr/sbin/dmidecode /usr/local/sbin/dmidecode)"; then
     echo "==> dmidecode -t ${dtype}"
     "${dmidecode_bin}" -t "${dtype}"
   elif [ "${OS}" = "FreeBSD" ] && [ "${dtype}" = "system" ]; then
@@ -53,8 +33,7 @@ run_sensors() {
       /sbin/sysctl -a | grep -i temperature || echo "No temperature sysctls found."
       ;;
     *)
-      echo "hw-info: unsupported OS: ${OS}" >&2
-      exit 1
+      die "hw-info: unsupported OS: ${OS}" 1
       ;;
   esac
 }
@@ -70,5 +49,5 @@ case "${section}" in
     run_dmi memory; echo ""
     run_sensors
     ;;
-  *) usage ;;
+  *) die "Usage: hw-info [all|bios|memory|system|sensors]" ;;
 esac

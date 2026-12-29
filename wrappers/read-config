@@ -1,15 +1,9 @@
 #!/bin/sh
 set -eu
-
-if [ "${_AI_ADMIN_LITE_CLEAN:-}" != "1" ]; then
-  exec /usr/bin/env -i _AI_ADMIN_LITE_CLEAN=1 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="/root" USER="root" LOGNAME="root" LANG="C" LC_ALL="C" "$0" "$@"
-fi
+. /usr/local/lib/ai-admin-lite/common.sh
 
 # Read-only allowlist wrapper for common non-secret system configuration files.
-# Explicitly avoids shadow/master.passwd, private keys, Wi-Fi PSKs, tokens,
-# WireGuard configs, and sudoers. Compatible with Linux (Fedora) and FreeBSD.
-
-OS="$(uname -s)"
+# Compatible with Linux (Fedora) and FreeBSD.
 
 usage() {
   echo "Usage:" >&2
@@ -56,15 +50,12 @@ EOF
 EOF
       ;;
     *)
-      echo "read-config: unsupported OS: ${OS}" >&2
-      exit 1
+      die "read-config: unsupported OS: ${OS}" 1
       ;;
   esac
 }
 
-if [ "$#" -ne 1 ]; then
-  usage
-fi
+[ "$#" -eq 1 ] || usage
 
 if [ "$1" = "--list" ]; then
   allowed_list
@@ -72,38 +63,25 @@ if [ "$1" = "--list" ]; then
 fi
 
 target="$1"
-
-# Verify exact membership in the per-OS allowlist before resolving.
 if ! allowed_list | grep -Fxq -- "${target}"; then
   echo "read-config: path is not in the ${OS} allowlist: ${target}" >&2
-  echo "Run 'read-config --list' to see allowed paths." >&2
-  exit 2
+  die "Run 'read-config --list' to see allowed paths."
 fi
 
-resolved="$(realpath -e -- "${target}" 2>/dev/null || realpath "${target}" 2>/dev/null || true)"
+resolved="$(resolve_path "${target}")"
 if [ -z "${resolved}" ] || [ ! -f "${resolved}" ]; then
-  echo "read-config: file does not exist or is not a regular file: ${target}" >&2
-  exit 1
+  die "read-config: file does not exist or is not a regular file: ${target}" 1
 fi
 
-# Guard against unexpected symlink redirects to sensitive locations.
 case "${resolved}" in
-  /etc/*|/usr/lib/os-release|/boot/loader.conf|/usr/local/etc/pkg.conf)
-    ;;
-  *)
-    echo "read-config: refused unexpected symlink target: ${resolved}" >&2
-    exit 2
-    ;;
+  /etc/*|/usr/lib/os-release|/boot/loader.conf|/usr/local/etc/pkg.conf) ;;
+  *) die "read-config: refused unexpected symlink target: ${resolved}" ;;
 esac
 
 case "${resolved}" in
   *shadow*|*master.passwd*|*ssh_host_*|*.key|*.pem|*.p12|*.pfx|*wpa_supplicant*|*system-connections*|*wireguard*|*sudoers*)
-    echo "read-config: refused sensitive path: ${resolved}" >&2
-    exit 2
+    die "read-config: refused sensitive path: ${resolved}"
     ;;
 esac
 
-if [ -x /usr/bin/cat ]; then
-  exec /usr/bin/cat -- "${resolved}"
-fi
-exec /bin/cat -- "${resolved}"
+exec_cat "${resolved}"

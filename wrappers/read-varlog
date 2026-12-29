@@ -1,39 +1,23 @@
 #!/bin/sh
 set -eu
-
-if [ "${_AI_ADMIN_LITE_CLEAN:-}" != "1" ]; then
-  exec /usr/bin/env -i _AI_ADMIN_LITE_CLEAN=1 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="/root" USER="root" LOGNAME="root" LANG="C" LC_ALL="C" "$0" "$@"
-fi
+. /usr/local/lib/ai-admin-lite/common.sh
 
 # Read-only wrapper for regular files strictly inside /var/log/.
 # Compatible with Linux and FreeBSD.
 
-if [ "$#" -ne 1 ]; then
-  echo "Usage: read-varlog <path-under-/var/log>" >&2
-  exit 2
-fi
+[ "$#" -eq 1 ] || die "Usage: read-varlog <path-under-/var/log>"
 
 target="$1"
-resolved="$(realpath -e -- "${target}" 2>/dev/null || realpath "${target}" 2>/dev/null || true)"
+resolved="$(resolve_path "${target}")"
 if [ -z "${resolved}" ] || [ ! -e "${resolved}" ]; then
-  echo "read-varlog: path does not exist: ${target}" >&2
-  exit 1
+  die "read-varlog: path does not exist: ${target}" 1
 fi
 
 case "${resolved}" in
   /var/log/*) ;;
-  *)
-    echo "read-varlog: path must resolve inside /var/log/: ${resolved}" >&2
-    exit 2
-    ;;
+  *) die "read-varlog: path must resolve inside /var/log/: ${resolved}" ;;
 esac
 
-if [ ! -f "${resolved}" ]; then
-  echo "read-varlog: not a regular file: ${resolved}" >&2
-  exit 2
-fi
+[ -f "${resolved}" ] || die "read-varlog: not a regular file: ${resolved}"
 
-if [ -x /usr/bin/cat ]; then
-  exec /usr/bin/cat -- "${resolved}"
-fi
-exec /bin/cat -- "${resolved}"
+exec_cat "${resolved}"

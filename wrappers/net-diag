@@ -1,28 +1,18 @@
 #!/bin/sh
 set -eu
-
-if [ "${_AI_ADMIN_LITE_CLEAN:-}" != "1" ]; then
-  exec /usr/bin/env -i _AI_ADMIN_LITE_CLEAN=1 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="/root" USER="root" LOGNAME="root" LANG="C" LC_ALL="C" "$0" "$@"
-fi
+. /usr/local/lib/ai-admin-lite/common.sh
 
 # Read-only network and firewall diagnostics wrapper.
 # Compatible with Linux and FreeBSD.
 
-OS="$(uname -s)"
-
-usage() {
-  echo "Usage: net-diag [all|sockets|addr|route|dns|firewall]" >&2
-  exit 2
-}
-
-[ "$#" -le 1 ] || usage
+[ "$#" -le 1 ] || die "Usage: net-diag [all|sockets|addr|route|dns|firewall]"
 section="${1:-all}"
 
 run_sockets() {
   case "${OS}" in
     Linux)   echo "==> ss -tulpn"; /usr/bin/ss -tulpn ;;
     FreeBSD) echo "==> sockstat -l"; /usr/bin/sockstat -l ;;
-    *)       echo "net-diag: unsupported OS: ${OS}" >&2; exit 1 ;;
+    *)       die "net-diag: unsupported OS: ${OS}" 1 ;;
   esac
 }
 
@@ -30,7 +20,7 @@ run_addr() {
   case "${OS}" in
     Linux)   echo "==> ip -br addr"; /usr/bin/ip -br addr ;;
     FreeBSD) echo "==> ifconfig"; /sbin/ifconfig ;;
-    *)       echo "net-diag: unsupported OS: ${OS}" >&2; exit 1 ;;
+    *)       die "net-diag: unsupported OS: ${OS}" 1 ;;
   esac
 }
 
@@ -38,7 +28,7 @@ run_route() {
   case "${OS}" in
     Linux)   echo "==> ip route"; /usr/bin/ip route ;;
     FreeBSD) echo "==> netstat -rn"; /usr/bin/netstat -rn ;;
-    *)       echo "net-diag: unsupported OS: ${OS}" >&2; exit 1 ;;
+    *)       die "net-diag: unsupported OS: ${OS}" 1 ;;
   esac
 }
 
@@ -46,7 +36,7 @@ run_dns() {
   case "${OS}" in
     Linux)   echo "==> resolvectl status"; /usr/bin/resolvectl status ;;
     FreeBSD) echo "==> /etc/resolv.conf"; /bin/cat /etc/resolv.conf ;;
-    *)       echo "net-diag: unsupported OS: ${OS}" >&2; exit 1 ;;
+    *)       die "net-diag: unsupported OS: ${OS}" 1 ;;
   esac
 }
 
@@ -68,8 +58,7 @@ run_firewall() {
       fi
       ;;
     *)
-      echo "net-diag: unsupported OS: ${OS}" >&2
-      exit 1
+      die "net-diag: unsupported OS: ${OS}" 1
       ;;
   esac
 }
@@ -87,5 +76,5 @@ case "${section}" in
     run_dns;      echo ""
     run_firewall
     ;;
-  *) usage ;;
+  *) die "Usage: net-diag [all|sockets|addr|route|dns|firewall]" ;;
 esac

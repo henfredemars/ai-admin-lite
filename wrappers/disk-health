@@ -1,14 +1,9 @@
 #!/bin/sh
 set -eu
-
-if [ "${_AI_ADMIN_LITE_CLEAN:-}" != "1" ]; then
-  exec /usr/bin/env -i _AI_ADMIN_LITE_CLEAN=1 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="/root" USER="root" LOGNAME="root" LANG="C" LC_ALL="C" "$0" "$@"
-fi
+. /usr/local/lib/ai-admin-lite/common.sh
 
 # Read-only storage and SMART health diagnostics wrapper.
 # Compatible with Linux and FreeBSD.
-
-OS="$(uname -s)"
 
 usage() {
   echo "Usage:" >&2
@@ -18,43 +13,19 @@ usage() {
   exit 2
 }
 
-find_smartctl() {
-  for p in /usr/bin/smartctl /usr/sbin/smartctl /usr/local/sbin/smartctl; do
-    if [ -x "${p}" ]; then
-      printf '%s\n' "${p}"
-      return 0
-    fi
-  done
-  echo "disk-health: smartctl not found" >&2
-  exit 1
-}
-
 validate_dev() {
   dev="$1"
   case "${OS}" in
     Linux)
-      printf '%s' "${dev}" | grep -Eq '^/dev/(sd[a-z]+|nvme[0-9]+n[0-9]+|vd[a-z]+)$' || {
-        echo "disk-health: disallowed device path: ${dev}" >&2
-        exit 2
-      }
-      if [ ! -b "${dev}" ]; then
-        echo "disk-health: not a block device: ${dev}" >&2
-        exit 1
-      fi
+      validate_regex "${dev}" '^/dev/(sd[a-z]+|nvme[0-9]+n[0-9]+|vd[a-z]+)$' || die "disk-health: disallowed device path: ${dev}"
+      [ -b "${dev}" ] || die "disk-health: not a block device: ${dev}" 1
       ;;
     FreeBSD)
-      printf '%s' "${dev}" | grep -Eq '^/dev/(ada[0-9]+|da[0-9]+|nvd[0-9]+|nvme[0-9]+ns[0-9]+|vtbd[0-9]+)$' || {
-        echo "disk-health: disallowed device path: ${dev}" >&2
-        exit 2
-      }
-      if [ ! -c "${dev}" ]; then
-        echo "disk-health: not a character/disk device: ${dev}" >&2
-        exit 1
-      fi
+      validate_regex "${dev}" '^/dev/(ada[0-9]+|da[0-9]+|nvd[0-9]+|nvme[0-9]+ns[0-9]+|vtbd[0-9]+)$' || die "disk-health: disallowed device path: ${dev}"
+      [ -c "${dev}" ] || die "disk-health: not a character/disk device: ${dev}" 1
       ;;
     *)
-      echo "disk-health: unsupported OS: ${OS}" >&2
-      exit 1
+      die "disk-health: unsupported OS: ${OS}" 1
       ;;
   esac
 }
@@ -84,21 +55,20 @@ case "${cmd}" in
         /bin/df -h
         ;;
       *)
-        echo "disk-health: unsupported OS: ${OS}" >&2
-        exit 1
+        die "disk-health: unsupported OS: ${OS}" 1
         ;;
     esac
     ;;
   smart-health)
     [ "$#" -eq 2 ] || usage
     validate_dev "$2"
-    smartctl_bin="$(find_smartctl)"
+    smartctl_bin="$(find_exec smartctl /usr/bin/smartctl /usr/sbin/smartctl /usr/local/sbin/smartctl)" || die "disk-health: smartctl not found" 1
     exec "${smartctl_bin}" -H -- "$2"
     ;;
   smart-all)
     [ "$#" -eq 2 ] || usage
     validate_dev "$2"
-    smartctl_bin="$(find_smartctl)"
+    smartctl_bin="$(find_exec smartctl /usr/bin/smartctl /usr/sbin/smartctl /usr/local/sbin/smartctl)" || die "disk-health: smartctl not found" 1
     exec "${smartctl_bin}" -a -- "$2"
     ;;
   *)

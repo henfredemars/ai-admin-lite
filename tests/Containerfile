@@ -11,6 +11,7 @@ RUN apt-get update && \
 
 WORKDIR /src
 COPY setup-ai-allowed.sh /src/setup-ai-allowed.sh
+COPY lib /src/lib
 COPY wrappers /src/wrappers
 COPY tests/test-in-container.sh /src/tests/test-in-container.sh
 
