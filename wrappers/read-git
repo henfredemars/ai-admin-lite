@@ -77,6 +77,43 @@ if [ "${mode}" = "list" ]; then
   exec /bin/ls -la -- "${resolved}"
 fi
 
+is_secret_path() {
+  lower_path="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+  lower_name="$(basename -- "${lower_path}")"
+
+  # Allow explicitly safe template/public files.
+  case "${lower_name}" in
+    .env.example|.env.sample|.env.template|*.env.example|*.env.sample|*.env.template|*.pub)
+      return 1
+      ;;
+  esac
+
+  # Block common credential/config paths.
+  case "${lower_path}" in
+    */.docker/config.json|*/.git/config|*/.git-credentials|*/.aws/credentials|*/.kube/config)
+      return 0
+      ;;
+  esac
+
+  # Block common secret-bearing filenames.
+  case "${lower_name}" in
+    .env|.env.*|*.env)
+      return 0
+      ;;
+    id_rsa|id_ed25519|id_ecdsa|id_dsa|*.pem|*.key|*.p12|*.pfx|*.jks|*.keystore)
+      return 0
+      ;;
+    .netrc|.htpasswd|.npmrc|.pypirc|kubeconfig|*.kubeconfig)
+      return 0
+      ;;
+    credentials|credentials.*|secrets.yml|secrets.yaml|secrets.json|*.secrets|*.tfstate|*.tfstate.*|*.tfvars|*service-account*.json)
+      return 0
+      ;;
+  esac
+
+  return 1
+}
+
 # mode = "read"
 resolved="$(resolve_target "${base}/${rel_path}")"
 case "${resolved}" in
@@ -88,6 +125,10 @@ case "${resolved}" in
 esac
 if [ ! -f "${resolved}" ]; then
   echo "read-git: not a regular file: ${resolved}" >&2
+  exit 2
+fi
+if is_secret_path "${resolved}"; then
+  echo "read-git: refused potential secret file: ${resolved}" >&2
   exit 2
 fi
 if [ -x /usr/bin/cat ]; then

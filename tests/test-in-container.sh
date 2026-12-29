@@ -59,9 +59,16 @@ chmod 0600 /var/log/test-app.log
 ln -sfn /etc/shadow /var/log/escape-shadow
 
 # Another user's private ~/git repo, private sibling secret, and symlink escape.
-mkdir -p /home/alice/git/repo /home/alice/.ssh
+mkdir -p /home/alice/git/repo/.git /home/alice/.ssh
 printf 'alice secret outside git\n' > /home/alice/secret.txt
 printf 'hello from alice git\n' > /home/alice/git/repo/hello.txt
+printf 'API_KEY=supersecret\n' > /home/alice/git/repo/.env
+printf 'API_KEY=changeme\n' > /home/alice/git/repo/.env.example
+printf 'SECRET KEY\n' > /home/alice/git/repo/server.key
+printf 'tfstate secret\n' > /home/alice/git/repo/terraform.tfstate
+printf 'token: abc\n' > /home/alice/git/repo/secrets.yaml
+printf 'url = https://token@example.com/repo.git\n' > /home/alice/git/repo/.git/config
+ln -sfn /home/alice/git/repo/.env /home/alice/git/repo/harmless.txt
 ln -sfn /etc/shadow /home/alice/git/escape-shadow
 printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestKey alice@host\n' > /home/alice/.ssh/id_ed25519.pub
 printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAuthKey admin@host\n' > /home/alice/.ssh/authorized_keys
@@ -135,6 +142,7 @@ expect_ok "read-config /etc/os-release (symlink)" "sudo -n /usr/local/sbin/ai-al
 expect_ok "read-git --list alice" "sudo -n /usr/local/sbin/ai-allowed/read-git --list alice" "repo"
 expect_ok "read-git --list alice repo" "sudo -n /usr/local/sbin/ai-allowed/read-git --list alice repo" "hello.txt"
 expect_ok "read-git alice repo/hello.txt" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/hello.txt" "hello from alice git"
+expect_ok "read-git allows .env.example template" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/.env.example" "changeme"
 expect_ok "read-ssh-pub --list alice" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub --list alice" "id_ed25519\.pub"
 expect_ok "read-ssh-pub alice id_ed25519.pub" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice id_ed25519.pub" "ITestKey"
 expect_ok "read-ssh-pub alice authorized_keys" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice authorized_keys" "IAuthKey"
@@ -177,6 +185,12 @@ expect_fail "read-git blocks symlink escape" "sudo -n /usr/local/sbin/ai-allowed
 expect_fail "read-git --list blocks .." "sudo -n /usr/local/sbin/ai-allowed/read-git --list alice .."
 expect_fail "read-git blocks invalid username" "sudo -n /usr/local/sbin/ai-allowed/read-git 'alice;id' repo/hello.txt"
 expect_fail "read-git read blocks directory" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo"
+expect_fail "read-git blocks .env" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/.env"
+expect_fail "read-git blocks server.key" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/server.key"
+expect_fail "read-git blocks terraform.tfstate" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/terraform.tfstate"
+expect_fail "read-git blocks secrets.yaml" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/secrets.yaml"
+expect_fail "read-git blocks .git/config" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/.git/config"
+expect_fail "read-git blocks symlink to .env" "sudo -n /usr/local/sbin/ai-allowed/read-git alice repo/harmless.txt"
 expect_fail "read-ssh-pub blocks private key" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice id_ed25519"
 expect_fail "read-ssh-pub blocks symlink to private key" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice fake.pub"
 expect_fail "read-ssh-pub blocks symlink to /etc/shadow" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice shadow.pub"
