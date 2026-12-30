@@ -17,7 +17,7 @@ case "${OS}" in
           ;;
       esac
     done
-    exec /usr/sbin/dmesg "$@"
+    exec /usr/sbin/dmesg --nopager "$@"
     ;;
   FreeBSD)
     for arg in "$@"; do

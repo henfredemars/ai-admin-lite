@@ -35,6 +35,7 @@ fi
 
 target_user="$1"
 validate_username "${target_user}" read-ssh-pub
+reject_unsafe_target_user "${target_user}" read-ssh-pub
 user_home="$(get_user_home "${target_user}" read-ssh-pub)"
 
 base="$(resolve_path "${user_home}/.ssh")"
@@ -76,4 +77,4 @@ esac
 resolved_name="$(basename -- "${resolved}")"
 is_allowed_name "${resolved_name}" || die "read-ssh-pub: refused symlink target: ${resolved_name}"
 
-exec_cat "${resolved}"
+exec_cat_as_user "${target_user}" "${resolved}"

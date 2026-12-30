@@ -1,6 +1,6 @@
 # ai-admin-lite
 
-A suite of tools that allow an AI agent to perform limited administrative tasks while limiting potential system impact.
+A suite of tools that allow an AI agent to perform limited administrative tasks that I require on my systems while limiting potential system impact.
 
 Scoped, root-owned `sudo` wrappers for user `ai` under `/usr/local/sbin/ai-allowed/`, along with the companion agent skill. Written in POSIX `sh` for **Linux (Fedora)** and **FreeBSD** compatibility.
 

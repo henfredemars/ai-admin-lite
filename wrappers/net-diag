@@ -34,7 +34,7 @@ run_route() {
 
 run_dns() {
   case "${OS}" in
-    Linux)   echo "==> resolvectl status"; /usr/bin/resolvectl status ;;
+    Linux)   echo "==> resolvectl status"; /usr/bin/resolvectl --no-pager status ;;
     FreeBSD) echo "==> /etc/resolv.conf"; /bin/cat /etc/resolv.conf ;;
     *)       die "net-diag: unsupported OS: ${OS}" 1 ;;
   esac

@@ -9,7 +9,7 @@ usage() {
   echo "Usage: journalctl-ro [allowed flags]" >&2
   echo "Allowed: -u|--unit <unit>, -b|--boot [id], -p|--priority <prio>," >&2
   echo "         -n|--lines <N>, --since <time>, --until <time>," >&2
-  echo "         -k|--dmesg, -r|--reverse, -e|--pager-end, --no-pager," >&2
+  echo "         -k|--dmesg, -r|--reverse, --no-pager," >&2
   echo "         -o|--output <short|short-iso|short-precise|cat|json>" >&2
   exit 2
 }
@@ -17,7 +17,7 @@ usage() {
 validate_args() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      -k|--dmesg|-r|--reverse|-e|--pager-end|--no-pager)
+      -k|--dmesg|-r|--reverse|--no-pager)
         shift
         ;;
       -u|--unit)

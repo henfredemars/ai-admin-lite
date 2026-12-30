@@ -63,7 +63,15 @@ install -d -o root -g "${ROOT_GROUP}" -m 0750 "${SUDOERS_DIR}"
 # 2. Install shared helper library (non-executable, mode 0644).
 install -o root -g "${ROOT_GROUP}" -m 0644 "${LIB_SRC}" "${ALLOWED_DIR}/common.sh"
 
-# 3. Install every wrapper script from wrappers/.
+# 3. Prune stale wrappers and install every wrapper script from wrappers/.
+for existing in "${ALLOWED_DIR}"/*; do
+  [ -e "${existing}" ] || continue
+  existing_name="$(basename "${existing}")"
+  if [ "${existing_name}" != "common.sh" ] && [ ! -f "${WRAPPERS_DIR}/${existing_name}" ]; then
+    rm -f "${existing}"
+  fi
+done
+
 installed=""
 for src in "${WRAPPERS_DIR}"/*; do
   [ -f "${src}" ] || continue
@@ -81,17 +89,26 @@ if [ -z "${installed}" ]; then
   exit 1
 fi
 
-# 4. Write and validate the single sudoers drop-in.
+# 4. Write and validate the single sudoers drop-in with explicit per-wrapper rules.
 TMP_SUDOERS="$(mktemp)"
 trap 'rm -f "${TMP_SUDOERS}"' EXIT
 
-cat >"${TMP_SUDOERS}" <<EOF
-# Managed by setup-ai-allowed.sh (${OS})
-# Only root may place or modify executables in ${ALLOWED_DIR}.
-Defaults:${TARGET_USER} env_reset
-Defaults:${TARGET_USER} secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-${TARGET_USER} ALL=(root) NOPASSWD: ${ALLOWED_DIR}/*
-EOF
+{
+  printf '# Managed by setup-ai-allowed.sh (%s)\n' "${OS}"
+  printf '# Only root may place or modify executables in %s.\n' "${ALLOWED_DIR}"
+  printf 'Defaults:%s env_reset\n' "${TARGET_USER}"
+  printf 'Defaults:%s secure_path="/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin"\n' "${TARGET_USER}"
+  for name in ${installed}; do
+    case "${name}" in
+      poweroff|reboot|stage-updates)
+        printf '%s ALL=(root) NOPASSWD: %s/%s ""\n' "${TARGET_USER}" "${ALLOWED_DIR}" "${name}"
+        ;;
+      *)
+        printf '%s ALL=(root) NOPASSWD: %s/%s\n' "${TARGET_USER}" "${ALLOWED_DIR}" "${name}"
+        ;;
+    esac
+  done
+} >"${TMP_SUDOERS}"
 
 visudo -cf "${TMP_SUDOERS}"
 install -o root -g "${ROOT_GROUP}" -m 0440 "${TMP_SUDOERS}" "${SUDOERS_FILE}"

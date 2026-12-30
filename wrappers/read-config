@@ -63,6 +63,10 @@ if [ "$1" = "--list" ]; then
 fi
 
 target="$1"
+case "${target}" in
+  *'
+'*) die "read-config: invalid path" ;;
+esac
 if ! allowed_list | grep -Fxq -- "${target}"; then
   echo "read-config: path is not in the ${OS} allowlist: ${target}" >&2
   die "Run 'read-config --list' to see allowed paths."
