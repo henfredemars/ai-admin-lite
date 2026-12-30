@@ -53,6 +53,12 @@ EOF
       die "read-config: unsupported OS: ${OS}" 1
       ;;
   esac
+  # sshd drop-ins. The directory is root-only, so callers discover them here.
+  for conf in /etc/ssh/sshd_config.d/*.conf; do
+    if [ -e "${conf}" ]; then
+      printf '%s\n' "${conf}"
+    fi
+  done
 }
 
 [ "$#" -eq 1 ] || usage
@@ -78,7 +84,7 @@ if [ -z "${resolved}" ] || [ ! -f "${resolved}" ]; then
 fi
 
 case "${resolved}" in
-  /etc/*|/usr/lib/os-release|/boot/loader.conf|/usr/local/etc/pkg.conf) ;;
+  /etc/*|/usr/lib/os-release|/run/systemd/resolve/stub-resolv.conf|/run/systemd/resolve/resolv.conf|/boot/loader.conf|/usr/local/etc/pkg.conf) ;;
   *) die "read-config: refused unexpected symlink target: ${resolved}" ;;
 esac
 

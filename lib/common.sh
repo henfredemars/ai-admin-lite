@@ -99,10 +99,17 @@ exec_ls_la() {
 reject_unsafe_target_user() {
   user="$1"
   caller="$2"
-  if [ "${user}" = "root" ]; then
+  # Compare UIDs, not names: getent also accepts numbers ("0"), and more than
+  # one account may share a UID (FreeBSD "toor").
+  uid="$(/usr/bin/getent passwd -- "${user}" | cut -d: -f3 || true)"
+  if [ "${user}" = "root" ] || [ "${uid}" = "0" ]; then
     die "${caller}: targeting root is not allowed" 2
   fi
-  if [ -n "${_AI_ADMIN_LITE_CALLER:-}" ] && [ "${user}" = "${_AI_ADMIN_LITE_CALLER}" ]; then
+  caller_uid=""
+  if [ -n "${_AI_ADMIN_LITE_CALLER:-}" ]; then
+    caller_uid="$(/usr/bin/getent passwd -- "${_AI_ADMIN_LITE_CALLER}" | cut -d: -f3 || true)"
+  fi
+  if [ -n "${uid}" ] && [ "${uid}" = "${caller_uid}" ]; then
     die "${caller}: targeting the invoking user (${user}) via sudo is not allowed" 2
   fi
 }

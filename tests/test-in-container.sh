@@ -79,6 +79,17 @@ printf 'PermitRootLogin no\n' > /etc/ssh/sshd_config
 printf 'KEY=supersecret\n' > /etc/ssh/ssh_host_rsa_key
 chmod 0600 /etc/ssh/ssh_host_rsa_key
 
+# Root-only sshd drop-in, and resolv.conf linked the way systemd-resolved does it.
+mkdir -p /etc/ssh/sshd_config.d /run/systemd/resolve
+printf 'PasswordAuthentication no\n' > /etc/ssh/sshd_config.d/00-test.conf
+chmod 0700 /etc/ssh/sshd_config.d
+printf 'nameserver 127.0.0.53\n' > /run/systemd/resolve/stub-resolv.conf
+# run-tests.sh passes --dns=none so Podman does not bind-mount over this.
+ln -sfn ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+# Public key in root's home, to prove it cannot be listed.
+mkdir -p /root/.ssh
+echo 'ssh-ed25519 AAAA root@host' > /root/.ssh/root.pub
+
 # Safe stub binaries for commands that would power off, hit network, or need host devices.
 make_stub() {
   path="$1"
@@ -136,6 +147,9 @@ expect_ok "read-varlog root-only file" "sudo -n /usr/local/sbin/ai-allowed/read-
 expect_ok "read-config --list" "sudo -n /usr/local/sbin/ai-allowed/read-config --list" "/etc/ssh/sshd_config"
 expect_ok "read-config /etc/ssh/sshd_config" "sudo -n /usr/local/sbin/ai-allowed/read-config /etc/ssh/sshd_config" "PermitRootLogin no"
 expect_ok "read-config /etc/os-release (symlink)" "sudo -n /usr/local/sbin/ai-allowed/read-config /etc/os-release" "ID="
+expect_ok "read-config --list shows sshd drop-ins" "sudo -n /usr/local/sbin/ai-allowed/read-config --list" "sshd_config\.d/00-test\.conf"
+expect_ok "read-config sshd drop-in" "sudo -n /usr/local/sbin/ai-allowed/read-config /etc/ssh/sshd_config.d/00-test.conf" "PasswordAuthentication no"
+expect_ok "read-config resolv.conf symlinked into /run" "sudo -n /usr/local/sbin/ai-allowed/read-config /etc/resolv.conf" "127\.0\.0\.53"
 expect_ok "read-ssh-pub --list alice" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub --list alice" "id_ed25519\.pub"
 expect_ok "read-ssh-pub alice id_ed25519.pub" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice id_ed25519.pub" "ITestKey"
 expect_ok "read-ssh-pub alice authorized_keys" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub alice authorized_keys" "IAuthKey"
@@ -180,6 +194,9 @@ expect_fail "read-ssh-pub blocks traversal" "sudo -n /usr/local/sbin/ai-allowed/
 expect_fail "read-ssh-pub blocks invalid username" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub 'alice;id' authorized_keys"
 expect_fail "read-ssh-pub blocks targeting root" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub root authorized_keys"
 expect_fail "read-ssh-pub blocks targeting invoking user (ai)" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub ai id_ed25519.pub"
+expect_fail "read-config blocks drop-in traversal" "sudo -n /usr/local/sbin/ai-allowed/read-config /etc/ssh/sshd_config.d/../ssh_host_rsa_key"
+expect_fail "read-ssh-pub blocks listing root by UID" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub --list 0"
+expect_fail "read-ssh-pub blocks invoking user by UID" "sudo -n /usr/local/sbin/ai-allowed/read-ssh-pub --list \"\$(id -u)\""
 expect_fail "stage-updates rejects args" "sudo -n /usr/local/sbin/ai-allowed/stage-updates --install"
 expect_fail "poweroff rejects args" "sudo -n /usr/local/sbin/ai-allowed/poweroff --force"
 expect_fail "reboot rejects args" "sudo -n /usr/local/sbin/ai-allowed/reboot now"
