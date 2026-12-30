@@ -100,7 +100,7 @@ trap 'rm -f "${TMP_SUDOERS}"' EXIT
   printf 'Defaults:%s secure_path="/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin"\n' "${TARGET_USER}"
   for name in ${installed}; do
     case "${name}" in
-      poweroff|reboot|stage-updates)
+      poweroff|reboot|stage-updates|upgrade-packages)
         printf '%s ALL=(root) NOPASSWD: %s/%s ""\n' "${TARGET_USER}" "${ALLOWED_DIR}" "${name}"
         ;;
       *)

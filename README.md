@@ -20,6 +20,7 @@ Scoped, root-owned `sudo` wrappers for user `ai` under `/usr/local/sbin/ai-allow
   - `hw-info` — read-only `dmidecode` (`bios`/`memory`/`system`) and `sensors`
   - `stage-updates` — download-only staging for PackageKit and system Flatpaks, plus check-only `fwupdmgr`
   - `read-ssh-pub` — list or read `authorized_keys`, `authorized_keys2`, and `*.pub` in any user's `~/.ssh/` (blocks private keys and symlink escapes)
+  - `upgrade-packages` — no-arg upgrade of installed packages (`dnf5 upgrade` / `pkg upgrade`)
   - `poweroff` — no-arg `systemctl poweroff`
   - `reboot` — no-arg `systemctl reboot`
 - `skills/privileged-commands/SKILL.md` — skill file documenting these commands for agents.

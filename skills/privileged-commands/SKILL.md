@@ -6,7 +6,7 @@ description: >-
   to read dmesg or systemd journal logs, read files under /var/log or
   allowlisted system configs, inspect dnf5 history/offline status or SELinux
   AVC denials, check disk/SMART health, network/firewall state, or
-  hardware/sensor info, stage/download OS, Flatpak, or firmware updates, read
+  hardware/sensor info, stage/download OS, Flatpak, or firmware updates, upgrade installed packages, read
   any user's SSH public/authorized keys, or power off / reboot the machine.
 ---
 
@@ -37,6 +37,7 @@ Always invoke wrappers by their **full path** with `sudo`.
 | `sudo /usr/local/sbin/ai-allowed/net-diag [section]` | Read-only network & firewall state | Linux (`ss`, `ip`, `resolvectl`, `firewall-cmd`) & FreeBSD (`sockstat -l`, `ifconfig`, `netstat -rn`, `/etc/resolv.conf`, `pfctl -sr`/`ipfw list`). |
 | `sudo /usr/local/sbin/ai-allowed/hw-info [section]` | Read-only DMI & thermal sensor info | Linux (`dmidecode`, `sensors`) & FreeBSD (`dmidecode` if installed / `sysctl hw.*`, `sysctl` temperature). |
 | `sudo /usr/local/sbin/ai-allowed/stage-updates` | Download/stage updates only (no install, no reboot) | No args. Linux: `pkcon` + `flatpak --no-deploy` + `fwupdmgr` check. FreeBSD: `pkg upgrade -F -y` + `freebsd-update fetch`. |
+| `sudo /usr/local/sbin/ai-allowed/upgrade-packages` | Upgrade installed packages (changes the system) | No args. Linux: `dnf5 upgrade`, no weak deps or downgrades. FreeBSD: `pkg upgrade`. |
 | `sudo /usr/local/sbin/ai-allowed/read-ssh-pub --list <user>` | List public/authorized SSH key files in `<user>`'s `~/.ssh/` | Linux & FreeBSD. Lists only `authorized_keys`, `authorized_keys2`, and `*.pub`. |
 | `sudo /usr/local/sbin/ai-allowed/read-ssh-pub <user> <filename>` | Read a public/authorized SSH key file in `<user>`'s `~/.ssh/` | Linux & FreeBSD. Allows only `authorized_keys`, `authorized_keys2`, and `*.pub`. Verifies resolved target basename too (blocks symlinks to private keys). |
 | `sudo /usr/local/sbin/ai-allowed/poweroff` | Power off the machine | No args. Linux: `systemctl poweroff`. FreeBSD: `/sbin/poweroff`. |
@@ -44,7 +45,7 @@ Always invoke wrappers by their **full path** with `sudo`.
 
 ## Guidelines
 
-- **Confirm destructive actions:** Never run `poweroff` or `reboot` unless the user explicitly asks to power off or reboot the machine.
+- **Confirm destructive actions:** Never run `poweroff`, `reboot` or `upgrade-packages` unless the user explicitly asks to power off, reboot or upgrade the machine.
 - **No broad `sudo`:** Only these wrappers are allowlisted; do not assume general `sudo` commands work.
 - **If a wrapper is missing or returns permission denied:** Ask the user to run `sudo sh setup-ai-allowed.sh` from the `ai-admin-lite` repo on the host.
 - **Sandbox note:** Commands using `sudo`, network (`stage-updates`), or system D-Bus may need to run outside the sandbox if blocked.

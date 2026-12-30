@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+. /usr/local/sbin/ai-allowed/common.sh
+
+# Upgrades already-installed packages from the configured repositories.
+# Takes no arguments, so the caller cannot name packages or repositories.
+# Dependencies an upgrade requires (including new kernels) are still installed.
+
+[ "$#" -eq 0 ] || die "upgrade-packages: no arguments allowed"
+
+case "${OS}" in
+  Linux)
+    [ -x /usr/bin/dnf5 ] || die "upgrade-packages: required binary not found: /usr/bin/dnf5" 1
+    exec /usr/bin/dnf5 upgrade --refresh -y --no-allow-downgrade --setopt=install_weak_deps=False
+    ;;
+  FreeBSD)
+    exec /usr/sbin/pkg upgrade -y
+    ;;
+  *)
+    die "upgrade-packages: unsupported OS: ${OS}" 1
+    ;;
+esac
