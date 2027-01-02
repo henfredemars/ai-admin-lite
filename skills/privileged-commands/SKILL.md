@@ -45,7 +45,8 @@ Always invoke wrappers by their **full path** with `sudo`.
 
 ## Guidelines
 
-- **Confirm destructive actions:** Never run `poweroff`, `reboot` or `upgrade-packages` unless the user explicitly asks to power off, reboot or upgrade the machine.
+- **Confirm destructive actions:** Never run `poweroff`, `reboot` or `upgrade-packages` unless the user explicitly asks to power off, reboot or upgrade the machine. An additional explicit yes is also required: before running one, state the command, the hostname and when it will run, and wait for that yes. The user may give it in advance (e.g. "upgrade, then power off; yes, confirmed for this host"); then do not ask again. The original request alone does not count as the yes.
+- **Host, not guest:** These wrappers act on the whole host. A request to stop or shut down a container, VM, service or app never means `poweroff` or `reboot`.
 - **No broad `sudo`:** Only these wrappers are allowlisted; do not assume general `sudo` commands work.
 - **If a wrapper is missing or returns permission denied:** Ask the user to run `sudo sh setup-ai-allowed.sh` from the `ai-admin-lite` repo on the host.
 - **Sandbox note:** Commands using `sudo`, network (`stage-updates`), or system D-Bus may need to run outside the sandbox if blocked.
